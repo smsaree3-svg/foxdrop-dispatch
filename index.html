@@ -969,7 +969,7 @@ async function applySheet(sp,day,std){const doc={title:sp.title,file:sp.file,she
 /* ---------- Fetch from Nash (site version, Foxdrop Fetch extension) ----------
    The extension reads the route rows on the agent's own open Nash screen, the same way the Board Sync bookmark does.
    No API and nothing runs by itself: only when someone presses Fetch from Nash. */
-const FX_EXT_VER="1.3.0";
+const FX_EXT_VER="1.3.1";
 function extVer(){return document.documentElement.getAttribute("data-fx-fetch")||""}
 function verLess(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)<(y[i]||0)}return false}
 const IS_EDGE=/Edg\//.test(navigator.userAgent),EXT_PAGE=IS_EDGE?"edge://extensions":"chrome://extensions",BROWSER=IS_EDGE?"Edge":"Chrome";
