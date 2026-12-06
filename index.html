@@ -636,7 +636,7 @@ function openMenu(p,r){menuFor={id:slotId(r),i:+p.dataset.i};lastVan={id:menuFor
 $("menu").addEventListener("click",e=>{const rb=e.target.closest("[data-rem]");if(rb&&menuFor){$("menu").hidden=true;setRem(menuFor.id,menuFor.i,+rb.dataset.rem);return}const ak=e.target.closest("[data-ask]");if(ak&&menuFor){const r=byId(menuFor.id),v=vansOf(r)[menuFor.i];$("menu").hidden=true;$("s-store").value=r.store;$("s-driver").value=v.d||"";sOpen();if($("sq").value)sFind();else sFacts();return}const b=e.target.closest("[data-s]");if(!b||!menuFor)return;const r=byId(menuFor.id);if(!r)return;const v=vansOf(r),prev=v[menuFor.i].s;v[menuFor.i].s=+b.dataset.s;save(r,v);$("menu").hidden=true;render();if(prev!==v[menuFor.i].s)stepChanged(r,menuFor.i,prev,v)});
 document.addEventListener("click",e=>{if(!e.target.closest("#menu")&&!e.target.closest(".pip"))$("menu").hidden=true});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){$("menu").hidden=true;if(!$("dlg").open&&!$("s-panel").hidden&&typeof sClose==="function")sClose()}});
-let typing={},tbase={};$("board").addEventListener("input",e=>{const f=e.target.dataset.f;if(!f)return;const id=e.target.dataset.id,i=+e.target.dataset.i;const r=byId(id);if(!r)return;const v=vansOf(r);if(!tbase[id])tbase[id]=vansOf(r);v[i][f]=e.target.value.slice(0,f==="n"?120:60);slots[id]=Object.assign({},slots[id],{vm:toMap(v)});clearTimeout(typing[id]);typing[id]=setTimeout(()=>{delete typing[id];const b=tbase[id];delete tbase[id];save(r,vansOf(r),"",b);if(f==="d")render()},700)});
+let typing={},tbase={};$("board").addEventListener("input",e=>{const f=e.target.dataset.f;if(!f)return;const id=e.target.dataset.id,i=+e.target.dataset.i;const r=byId(id);if(!r)return;const v=vansOf(r);if(!tbase[id])tbase[id]=vansOf(r);v[i][f]=e.target.value.slice(0,f==="n"?120:60);if(f==="b")v[i].bn=0;slots[id]=Object.assign({},slots[id],{vm:toMap(v)});clearTimeout(typing[id]);typing[id]=setTimeout(()=>{delete typing[id];const b=tbase[id];delete tbase[id];save(r,vansOf(r),"",b);if(f==="d")render()},700)});
 ["show","q"].forEach(k=>$(k).addEventListener("input",render));
 /* ---------- WhatsApp posts ---------- */
 const byDsp=list=>{const by={};list.forEach(r=>(by[r.dsp]=by[r.dsp]||[]).push(r));return Object.keys(by).sort().map(d=>[d,by[d].sort((a,b)=>+a.store-+b.store)])};
@@ -720,7 +720,7 @@ function drawSync(){const el=$("sync-line");if(!el)return;if(!nashMeta){el.textC
 setInterval(drawSync,60000);
 function planNash(data){
   const day=$("day").value,complete=!!data.complete;
-  const routes=data.r.map(a=>({store:String(a[0]),code:a[1],min:+a[2],status:a[3],done:a[4],stops:a[5],driver:a[6]||"",box:!!a[7],s:stageOf(a[3])})).filter(r=>r.min>=0);
+  const routes=data.r.map(a=>({store:String(a[0]),code:a[1],min:+a[2],status:a[3],done:a[4],stops:a[5],driver:a[6]||"",box:!!a[7],bay:String(a[8]||"").trim(),s:stageOf(a[3])})).filter(r=>r.min>=0);
   const groups={};routes.forEach(r=>{const k=r.store+"|"+waveMin(r.min);(groups[k]=groups[k]||[]).push(r)});
   const rows=rowsOf().filter(r=>!(r.x&&String(r.x).startsWith("nash-")));
   const slotsBy={};rows.forEach(r=>{const k=r.store+"|"+waveMin(r.pt);(slotsBy[k]=slotsBy[k]||[]).push(r)});
@@ -735,7 +735,7 @@ function planNash(data){
     if(!v.b&&x.bay)v.b=x.bay.replace(/^#/,"");if(!v.d&&x.driver)v.d=x.driver;if(x.total)v.p=x.done+"/"+x.total;v.rt=x.returned;v.fa=x.failed;v.la=x.last;v.ls=x.lastStop;v.rl=x.ret.slice(0,40);v.da=data.d.at};
   const updates=[];let changedVans=0,kept=0;
   rows.forEach(r=>{const id=slotId(r),old=vansOf(r),srv=serverSlots[id],manualAt=srv&&srv.src!=="nash"&&srv.at?ptMinOf(srv.at):null,newer=(manualAt!=null&&manualAt>data.at)||(srv&&srv.na!=null&&+srv.na>data.at),got=(take[id]||[]).slice().sort((a,b)=>b.s-a.s),nv=old.map(v=>Object.assign({},v)),used=new Array(nv.length).fill(false);
-    const fill=(i,x)=>{used[i]=true;const hand=nv[i].hs!=null&&nv[i].hs===nv[i].s;nv[i].ns=x.s;if(x.s<nv[i].s&&x.s!==7&&(newer||hand)){kept++}else{nv[i].s=x.s;if(nv[i].hs!=null)nv[i].hs=null}if(x.driver)nv[i].d=x.driver;nv[i].p=x.stops!=null?(x.done||0)+"/"+x.stops:nv[i].p;if(x.box&&!/box truck/i.test(nv[i].n))nv[i].n=(nv[i].n?nv[i].n+" · ":"")+"Box truck group in Nash";const rc=codeOf(r.dsp);if(x.code!==rc&&!/created under/i.test(nv[i].n))nv[i].n=(nv[i].n?nv[i].n+" · ":"")+"Created under "+x.code+" in Nash"};
+    const fill=(i,x)=>{used[i]=true;const hand=nv[i].hs!=null&&nv[i].hs===nv[i].s;nv[i].ns=x.s;if(x.s<nv[i].s&&x.s!==7&&(newer||hand)){kept++}else{nv[i].s=x.s;if(nv[i].hs!=null)nv[i].hs=null}if(x.driver)nv[i].d=x.driver;if(x.bay&&(!nv[i].b||nv[i].bn)){nv[i].b=x.bay;nv[i].bn=1}nv[i].p=x.stops!=null?(x.done||0)+"/"+x.stops:nv[i].p;if(x.box&&!/box truck/i.test(nv[i].n))nv[i].n=(nv[i].n?nv[i].n+" · ":"")+"Box truck group in Nash";const rc=codeOf(r.dsp);if(x.code!==rc&&!/created under/i.test(nv[i].n))nv[i].n=(nv[i].n?nv[i].n+" · ":"")+"Created under "+x.code+" in Nash"};
     const rest=[];got.forEach(x=>{const k=nrm(x.driver);const i=k?nv.findIndex((v,j)=>!used[j]&&nrm(v.d)===k):-1;if(i>=0)fill(i,x);else rest.push(x)});
     rest.forEach(x=>{const i=used.indexOf(false);if(i>=0)fill(i,x)});
     if(complete)nv.forEach((v,i)=>{if(!used[i]&&v.s!==7&&v.s!==8&&!newer&&!(v.hs!=null&&v.hs===v.s)){v.s=0;v.p=""}});
@@ -953,7 +953,7 @@ async function applySheet(sp,day,std){const doc={title:sp.title,file:sp.file,she
 /* ---------- Fetch from Nash (site version, Foxdrop Fetch extension) ----------
    The extension reads the route rows on the agent's own open Nash screen, the same way the Board Sync bookmark does.
    No API and nothing runs by itself: only when someone presses Fetch from Nash. */
-const FX_EXT_VER="1.1.1";
+const FX_EXT_VER="1.2.0";
 function extVer(){return document.documentElement.getAttribute("data-fx-fetch")||""}
 function verLess(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)<(y[i]||0)}return false}
 const IS_EDGE=/Edg\//.test(navigator.userAgent),EXT_PAGE=IS_EDGE?"edge://extensions":"chrome://extensions",BROWSER=IS_EDGE?"Edge":"Chrome";
@@ -1217,7 +1217,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1206.2345",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1207.0015",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
