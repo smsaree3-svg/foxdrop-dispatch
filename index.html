@@ -292,7 +292,7 @@ details.rules ul{margin:6px 0 0;padding-left:20px;max-width:900px}
 
 
 @media(prefers-reduced-motion:no-preference){.meter i{transition:width .4s}}
-.fetchbox{border:1px solid var(--org);background:var(--orgsoft);border-radius:10px;padding:4px 12px 8px;margin:0 0 12px}.fetchbox p{margin:8px 0}.steps{padding-left:22px;margin:10px 0}.steps li{margin:0 0 10px;line-height:1.5}.fetchstate{border:1px dashed var(--line);border-radius:8px;padding:10px 12px;font-weight:600}.fetchstate.ok{border:1px solid var(--ok);color:var(--ok)}.autorow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.autorow select{background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 6px}.dsp h3 .cpl{margin-left:8px;font:600 12px/1 inherit;vertical-align:middle;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:5px 9px;cursor:pointer}.dsp h3 .cpl:hover{border-color:var(--org);color:var(--org)}.cplopts{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.cplopts .btn b{margin-left:4px;opacity:.8}#cpl-pre{max-height:45vh;overflow:auto;white-space:pre-wrap}.pip .nashbehind{font-weight:500;opacity:.75;font-size:.85em}.van.dim{opacity:.32}.van.dim:hover{opacity:.8}#b-copyf{white-space:nowrap}.wbar{flex-wrap:wrap}.stbar{flex:1 0 100%;display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;align-items:center;gap:5px;padding:4px max(4vw,16px) 7px;margin-right:calc(-1*max(4vw,16px))}.stbar .sthead{flex:0 0 auto;font:600 13px/1 inherit;color:var(--ink2);margin-right:4px}.stc{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:5px 9px;font:500 12.5px/1 inherit;cursor:pointer;white-space:nowrap}.stc i{width:9px;height:9px;border-radius:50%;display:inline-block}.stc b{font-weight:700}.stc.zero{opacity:.45}.stc[aria-pressed=true]{border-color:var(--org);background:var(--orgsoft);box-shadow:0 0 0 1px var(--org) inset}.stbar .stcopy{margin-left:auto;flex:0 0 auto;padding:5px 11px;min-height:0;font-size:12.5px}</style></head><body>
+.fetchbox{border:1px solid var(--org);background:var(--orgsoft);border-radius:10px;padding:4px 12px 8px;margin:0 0 12px}.fetchbox p{margin:8px 0}.steps{padding-left:22px;margin:10px 0}.steps li{margin:0 0 10px;line-height:1.5}.fetchstate{border:1px dashed var(--line);border-radius:8px;padding:10px 12px;font-weight:600}.fetchstate.ok{border:1px solid var(--ok);color:var(--ok)}.autorow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.autorow select{background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 6px}.dsp h3 .cpl{margin-left:8px;font:600 12px/1 inherit;vertical-align:middle;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:5px 9px;cursor:pointer}.dsp h3 .cpl:hover{border-color:var(--org);color:var(--org)}.cplopts{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.cplopts .btn b{margin-left:4px;opacity:.8}#cpl-pre{max-height:45vh;overflow:auto;white-space:pre-wrap}.pip .nashbehind{font-weight:500;opacity:.75;font-size:.85em}.van.dim{opacity:.32}.van.dim:hover{opacity:.8}#b-copyf{white-space:nowrap}.wbar{flex-wrap:wrap}.stbar{flex:1 0 100%;display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;align-items:center;gap:5px;padding:4px max(4vw,16px) 7px;margin-right:calc(-1*max(4vw,16px))}.stbar .sthead{flex:0 0 auto;font:600 13px/1 inherit;color:var(--ink2);margin-right:4px}.stc{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:5px 9px;font:500 12.5px/1 inherit;cursor:pointer;white-space:nowrap}.stc i{width:9px;height:9px;border-radius:50%;display:inline-block}.stc b{font-weight:700}.stc.zero{opacity:.45}.stc[aria-pressed=true]{border-color:var(--org);background:var(--orgsoft);box-shadow:0 0 0 1px var(--org) inset}.stbar .stcopy{margin-left:auto;flex:0 0 auto;padding:5px 11px;min-height:0;font-size:12.5px}.oldext{color:#ffb4a8;font-weight:600}</style></head><body>
 <div id="gate" hidden><div class="gc"><h1>Foxdrop Dispatch Board</h1>
 <div id="g-main"><p>Lumisha dispatch team. Type the team code your lead gave you. You only do this once on this computer.</p>
 <label for="g-code">Team code</label><input id="g-code" type="password" autocomplete="off">
@@ -716,7 +716,11 @@ function ptMinOf(iso){try{const p=new Intl.DateTimeFormat("en-CA",{timeZone:"Ame
 function stageOf(st){const s=String(st||"").toLowerCase();if(/cancel/.test(s))return 7;if(/complet/.test(s))return 6;if(/return/.test(s))return 9;if(/in progress|enroute|en route|dropoff|deliver/.test(s))return 5;if(/dispens|pickup complete|loading|scann/.test(s))return 4;if(/arriv|check/.test(s))return 3;if(/unassign/.test(s))return 1;if(/assign/.test(s))return 2;return 1}
 let nashMeta=null;
 function drawSync(){const el=$("sync-line");if(!el)return;if(!nashMeta){el.textContent="Nash: not read yet for this day.";const b=document.createElement("button");b.className="sbtn";b.textContent="Update from Nash";b.onclick=()=>$("b-nash").click();el.appendChild(b);drawStart();return}
-  const now=ptNow().min,ago=isToday()?now-nashMeta.at:null;el.textContent="Nash read at "+hm(nashMeta.at)+" PT"+(ago!=null&&ago>=0?" ("+(ago<1?"just now":ago+" min ago")+")":"")+" · "+nashMeta.n+(nashMeta.total&&nashMeta.total>=nashMeta.n?" of "+nashMeta.total:"")+" routes"+(nashMeta.complete?"":nashMeta.skip&&nashMeta.total&&nashMeta.n+nashMeta.skip>=nashMeta.total?" ("+nashMeta.skip+" more in Nash have no DSP or pickup time yet)":" (partial read)")+(nashMeta.byName?" · by "+nashMeta.byName:"")+(nashMeta.auto?" (auto)":"");el.style.color=ago!=null&&ago>20?"#ffb4a8":"";if(ago!=null&&ago>20){const b=document.createElement("button");b.className="sbtn";b.textContent="Update now";b.onclick=()=>$("b-nash").click();el.appendChild(b)}drawStart()}
+  const now=ptNow().min,ago=isToday()?now-nashMeta.at:null;el.textContent="Nash read at "+hm(nashMeta.at)+" PT"+(ago!=null&&ago>=0?" ("+(ago<1?"just now":ago+" min ago")+")":"")+" · "+nashMeta.n+(nashMeta.total&&nashMeta.total>=nashMeta.n?" of "+nashMeta.total:"")+" routes"+(nashMeta.complete?"":nashMeta.skip&&nashMeta.total&&nashMeta.n+nashMeta.skip>=nashMeta.total?" ("+nashMeta.skip+" more in Nash have no DSP or pickup time yet)":" (partial read)")+(nashMeta.byName?" · by "+nashMeta.byName:"")+(nashMeta.auto?" (auto)":"");el.style.color=ago!=null&&ago>20?"#ffb4a8":"";if(ago!=null&&ago>20){const b=document.createElement("button");b.className="sbtn";b.textContent="Update now";b.onclick=()=>$("b-nash").click();el.appendChild(b)}
+  const mineOld=window.FX_HOSTED&&extVer()&&verLess(extVer(),"1.2.1"),readerOld=nashMeta.ev!=null&&nashMeta.ev!==""&&verLess(nashMeta.ev,"1.2.1")||(nashMeta.auto&&nashMeta.ev==null);
+  if(mineOld||readerOld){const w=document.createElement("span");w.className="oldext";w.textContent=mineOld?" · Foxdrop Fetch on this computer is out of date ("+extVer()+"): Nash reads can miss new trips. ":" · The computer reading Nash has an old Foxdrop Fetch: new trips can be missed until it is updated. ";el.appendChild(w);
+    if(mineOld){const b=document.createElement("button");b.className="sbtn";b.textContent="Update Foxdrop Fetch";b.onclick=()=>openFetchSetup(true);el.appendChild(b)}}
+  drawStart()}
 setInterval(drawSync,60000);
 function planNash(data){
   const day=$("day").value,complete=!!data.complete;
@@ -725,16 +729,16 @@ function planNash(data){
   const rows=rowsOf().filter(r=>!(r.x&&String(r.x).startsWith("nash-")));
   const slotsBy={};rows.forEach(r=>{const k=r.store+"|"+waveMin(r.pt);(slotsBy[k]=slotsBy[k]||[]).push(r)});
   const take={};
-  Object.keys(slotsBy).forEach(k=>{const pool=(groups[k]||[]).slice();const rs=slotsBy[k];
+  Object.keys(slotsBy).forEach(k=>{const pool=(groups[k]||[]).slice().sort((a,b)=>(a.s===7?0:1)-(b.s===7?0:1));const rs=slotsBy[k];
     rs.forEach(r=>{take[slotId(r)]=[]});
     rs.forEach(r=>{const c=codeOf(r.dsp);for(let i=pool.length-1;i>=0&&take[slotId(r)].length<r.vans;i--){if(pool[i].code===c){take[slotId(r)].push(pool[i]);pool.splice(i,1)}}});
-    rs.forEach(r=>{while(pool.length&&take[slotId(r)].length<r.vans)take[slotId(r)].push(pool.shift())});
+    rs.forEach(r=>{while(pool.length&&take[slotId(r)].length<r.vans)take[slotId(r)].push(pool.pop())});
     groups[k]=pool});
   /* Trips created in Nash with a pickup time moved to another hour (e.g. planned 12 PM, created for 1:30 PM):
      a planned van still short gets the nearest leftover route of the same store (same DSP first), from 90 min before to 3 h after its hour. */
   const short=rows.filter(r=>(take[slotId(r)]||[]).length<r.vans).sort((a,b)=>a.pt-b.pt);
   const near=(r,x)=>{let d=((x.min-waveMin(r.pt))+1440)%1440;if(d>720)d-=1440;return d};
-  const pairs=[];short.forEach(r=>{const c=codeOf(r.dsp);Object.keys(groups).forEach(k=>{if(k.split("|")[0]!==r.store)return;groups[k].forEach(x=>{const d=near(r,x);if(d>=-90&&d<=180)pairs.push({r,x,k,w:(x.code===c?0:10000)+Math.abs(d)})})})});
+  const pairs=[];short.forEach(r=>{const c=codeOf(r.dsp);Object.keys(groups).forEach(k=>{if(k.split("|")[0]!==r.store)return;groups[k].forEach(x=>{const d=near(r,x);if(x.s!==7&&d>=-90&&d<=180)pairs.push({r,x,k,w:(x.code===c?0:10000)+Math.abs(d)})})})});
   pairs.sort((a,b)=>a.w-b.w).forEach(q=>{const t=take[slotId(q.r)]=take[slotId(q.r)]||[];const i=groups[q.k].indexOf(q.x);if(i<0||t.length>=q.r.vans)return;groups[q.k].splice(i,1);t.push(q.x)});
   const det={},dd=data.d&&Array.isArray(data.d.r)?data.d.r:[];dd.forEach(a=>{const x={store:String(a[0]),code:codeOf(a[1]),driver:a[2]||"",bay:a[3]||"",total:+a[4]||0,done:+a[5]||0,returned:+a[6]||0,failed:+a[7]||0,open:+a[8]||0,last:a[9]==null?null:+a[9],ret:Array.isArray(a[10])?a[10]:[],lastStop:a[11]==null?null:String(a[11]),used:false};(det[x.store]=det[x.store]||[]).push(x)});
   const applyDet=(store,code,v,only)=>{const L=det[store]||[];let x=null;const k=nrm(v.d);if(k)x=L.find(y=>!y.used&&nrm(y.driver)===k);if(!x&&only){const c=L.filter(y=>!y.used&&y.code===code);if(c.length===1)x=c[0]}if(!x)return;x.used=true;
@@ -747,7 +751,7 @@ function planNash(data){
     if(complete)nv.forEach((v,i)=>{if(!used[i]&&v.s!==7&&v.s!==8&&!newer&&!(v.hs!=null&&v.hs===v.s)){v.s=0;v.p="";delete v.mv}});
     if(dd.length){const c=codeOf(r.dsp);nv.forEach(v=>applyDet(r.store,c,v,nv.length===1))}
     if(JSON.stringify(nv)!==JSON.stringify(old)){changedVans+=nv.filter((v,i)=>JSON.stringify(v)!==JSON.stringify(old[i])).length;updates.push([r,nv])}});
-  const ex={};Object.keys(groups).forEach(k=>groups[k].forEach(x=>{const w=waveMin(x.min),id="nash-"+(x.store+"-"+w+"-"+x.code).replace(/[^A-Za-z0-9_-]+/g,"_");const e=ex[id]=ex[id]||{store:x.store,code:x.code,pt:w,list:[]};e.list.push(x)}));
+  const ex={};Object.keys(groups).forEach(k=>groups[k].forEach(x=>{if(x.s===7)return;const w=waveMin(x.min),id="nash-"+(x.store+"-"+w+"-"+x.code).replace(/[^A-Za-z0-9_-]+/g,"_");const e=ex[id]=ex[id]||{store:x.store,code:x.code,pt:w,list:[]};e.list.push(x)}));
   const exOld=Object.keys(extras).filter(id=>id.startsWith("nash-"));
   return{day,complete,routes,updates,changedVans,ex,exOld,data,applyDet,detN:dd.length,kept}}
 var nashApplyAt=null;
@@ -764,7 +768,7 @@ async function applyNash(p,msg){nashApplyAt=p.data.at;
     if(p.complete)for(const id of p.exOld){if(!p.ex[id]){await db.doc("days/"+p.day+"/extras/"+id).delete();await db.doc("days/"+p.day+"/slots/x-"+id).delete()}}
     for(let i=0;i<p.updates.length;i+=6){await Promise.all(p.updates.slice(i,i+6).map(([r,v])=>save(r,v,"nash")));n+=Math.min(6,p.updates.length-i);msg.textContent="Saving... "+n}
     let byName=me||"";
-    await db.doc("days/"+p.day+"/meta/nash").set({at:p.data.at,n:p.routes.length,total:p.data.total||null,complete:p.complete,by:me||uid||"",byName,appliedAt:new Date().toISOString(),auto:!!p.auto,skip:+p.data.skip||0});
+    await db.doc("days/"+p.day+"/meta/nash").set({at:p.data.at,n:p.routes.length,total:p.data.total||null,complete:p.complete,by:me||uid||"",byName,appliedAt:new Date().toISOString(),auto:!!p.auto,ev:extVer()||"",skip:+p.data.skip||0});
     if(!p.quiet)notify("Updated from Nash: "+p.changedVans+" vans changed");setTimeout(()=>{if($("dlg").open&&$("nash-msg")===msg)$("dlg").close()},1200);
     msg.textContent="Done. "+p.changedVans+" vans updated"+(Object.keys(p.ex).length?", "+Object.values(p.ex).reduce((a,e)=>a+e.list.length,0)+" extra trips on the board":"")+".";
   }catch(e){msg.textContent="Stopped after "+n+" saves ("+(e&&e.code||e)+"). Paste again to finish."}finally{bulk=false;nashApplyAt=null;render()}}
@@ -959,7 +963,7 @@ async function applySheet(sp,day,std){const doc={title:sp.title,file:sp.file,she
 /* ---------- Fetch from Nash (site version, Foxdrop Fetch extension) ----------
    The extension reads the route rows on the agent's own open Nash screen, the same way the Board Sync bookmark does.
    No API and nothing runs by itself: only when someone presses Fetch from Nash. */
-const FX_EXT_VER="1.2.1";
+const FX_EXT_VER="1.2.2";
 function extVer(){return document.documentElement.getAttribute("data-fx-fetch")||""}
 function verLess(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)<(y[i]||0)}return false}
 const IS_EDGE=/Edg\//.test(navigator.userAgent),EXT_PAGE=IS_EDGE?"edge://extensions":"chrome://extensions",BROWSER=IS_EDGE?"Edge":"Chrome";
@@ -985,7 +989,7 @@ function openFetchSetup(update){
   const copyBtn='<button class="btn" id="fs-copy">Copy '+EXT_PAGE+'</button>';
   const devWhere=IS_EDGE?"in the left menu (at the bottom)":"at the top right";
   showDlg(update?"Update Foxdrop Fetch":"Set up Fetch from Nash",
-   (update?'<p class="muted">Same steps as the first time, but put the new files into your existing <b>foxdrop-fetch</b> folder (replace them), then on '+EXT_PAGE+' press the round reload arrow on Foxdrop Fetch from Nash.</p>':
+   (update&&!verLess(extVer()||"0","1.2.2")?'<p><button class="btn pri" id="fs-reload">Reload Foxdrop Fetch</button> <span class="muted">after you put the new files in your foxdrop-fetch folder (step 2 below).</span></p>':"")+(update?'<p class="muted">Same steps as the first time, but put the new files into your existing <b>foxdrop-fetch</b> folder (replace them), then on '+EXT_PAGE+' press the round reload arrow on Foxdrop Fetch from Nash.</p>':
     '<p class="muted">One time on this computer. It works in Chrome and Edge on a computer, not on phones. It only reads what is on your own Nash screen when you press Fetch. No API, nothing runs by itself.</p>')+
    '<ol class="steps">'+
    '<li><a class="btn pri" id="fs-dl" href="foxdrop-fetch.zip" download="foxdrop-fetch.zip">Download Foxdrop Fetch</a></li>'+
@@ -995,6 +999,7 @@ function openFetchSetup(update){
    '<li>Drag the <b>foxdrop-fetch</b> folder from File Explorer and drop it on that page. (Or press <b>Load unpacked</b> and pick the folder.) You should see <b>Foxdrop Fetch from Nash</b> appear.</li>'+
    '<li>Come back to this tab. This box turns green by itself when it is ready. If it has not turned green after a minute, reload this page.</li></ol>'+
    '<p id="fs-state" class="fetchstate">Waiting for Foxdrop Fetch to be added...</p><p class="muted">'+BROWSER+' may sometimes show a note about developer mode extensions. That is normal for an extension your own team made. Keep it on.</p>');
+  if($("fs-reload"))$("fs-reload").onclick=()=>{$("fs-reload").textContent="Reloading...";window.postMessage({fxFetch:"reload"},location.origin)};
   $("fs-copy").onclick=async()=>{let ok=false;try{await navigator.clipboard.writeText(EXT_PAGE);ok=true}catch(e){}$("fs-copy").textContent=ok?"Copied. Now Ctrl+T, Ctrl+V, Enter":EXT_PAGE+" (type this in a new tab)"};
   const start=extVer(),poll=setInterval(()=>{const st=$("fs-state");if(!st||!$("dlg").open){clearInterval(poll);return}
     window.postMessage({fxFetch:"ping"},location.origin);const v=extVer();
@@ -1223,7 +1228,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1207.0130",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1207.0225",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
