@@ -1,0 +1,49 @@
+{
+ "rules": {
+  ".read": false,
+  ".write": false,
+  "config": {
+   "secret": {
+    ".read": false,
+    ".write": "auth != null && (!data.exists() || newData.child('confirm').val() === data.child('admin').val()) && newData.child('code').isString() && newData.child('admin').isString()"
+   }
+  },
+  "members": {
+   "$uid": {
+    ".read": "auth != null && auth.uid === $uid",
+    ".write": "auth != null && auth.uid === $uid && newData.child('code').val() === root.child('config/secret/code').val() && (!newData.child('acode').exists() || newData.child('acode').val() === root.child('config/secret/admin').val())"
+   }
+  },
+  "days": {
+   ".read": "auth != null && root.child('members/'+auth.uid+'/code').val() === root.child('config/secret/code').val()",
+   ".write": "auth != null && root.child('members/'+auth.uid+'/code').val() === root.child('config/secret/code').val()"
+  },
+  "reports": {
+   ".read": "auth != null && root.child('members/'+auth.uid+'/code').val() === root.child('config/secret/code').val()",
+   ".write": "auth != null && root.child('members/'+auth.uid+'/code').val() === root.child('config/secret/code').val()"
+  },
+  "reportimgs": {
+   ".read": "auth != null && root.child('members/'+auth.uid+'/code').val() === root.child('config/secret/code').val()",
+   ".write": "auth != null && root.child('members/'+auth.uid+'/code').val() === root.child('config/secret/code').val()"
+  },
+  "reportplans": {
+   ".read": "auth != null && root.child('members/'+auth.uid+'/code').val() === root.child('config/secret/code').val()",
+   ".write": "auth != null && root.child('members/'+auth.uid+'/code').val() === root.child('config/secret/code').val()"
+  },
+  "asked": {
+   ".read": "auth != null && root.child('members/'+auth.uid+'/code').val() === root.child('config/secret/code').val()",
+   ".write": "auth != null && root.child('members/'+auth.uid+'/code').val() === root.child('config/secret/code').val()",
+   ".indexOn": [
+    "day"
+   ]
+  },
+  "plans": {
+   ".read": "auth != null && root.child('members/'+auth.uid+'/code').val() === root.child('config/secret/code').val()",
+   ".write": "auth != null && root.child('members/'+auth.uid+'/code').val() === root.child('config/secret/code').val() && root.child('members/'+auth.uid+'/acode').val() === root.child('config/secret/admin').val()"
+  },
+  "team": {
+   ".read": "auth != null && root.child('members/'+auth.uid+'/code').val() === root.child('config/secret/code').val()",
+   ".write": "auth != null && root.child('members/'+auth.uid+'/code').val() === root.child('config/secret/code').val() && root.child('members/'+auth.uid+'/acode').val() === root.child('config/secret/admin').val()"
+  }
+ }
+}
