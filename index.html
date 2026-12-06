@@ -922,7 +922,7 @@ async function parseSheet(f){if(/\.xls$/i.test(f.name))throw new Error("old .xls
   const book=await readBook(f),day=$("day").value;let best=null;
   book.forEach(s=>{const r=planFromRows(s.rows,day);r.sheet=s.name;r.vans=r.rows.reduce((n,a)=>n+a[7],0);if(!best||r.rows.length>best.rows.length||(r.rows.length===best.rows.length&&r.vans>best.vans))best=r});
   if(!best||best.rows.length<20)throw new Error("only "+(best?best.rows.length:0)+" store rows were found in any tab. The sheet needs a header row with a Store # column and a Vans (or Van Count) column");
-  const rows=best.rows,towns={};rows.forEach(r=>{if(r[1])(towns[r[0]]=towns[r[0]]||new Set()).add(String(r[1]).trim().toLowerCase())});
+  const rows=[],seenR={},towns={};best.rows.forEach(x=>{const k=String(x[0])+"|"+(+x[4])+"|"+x[2];if(seenR[k]){seenR[k][7]=(+seenR[k][7])+(+x[7]);return}const y=x.slice();seenR[k]=y;rows.push(y)});rows.forEach(r=>{if(r[1])(towns[r[0]]=towns[r[0]]||new Set()).add(String(r[1]).trim().toLowerCase())});
   return{file:f.name,sheet:best.sheet,title:(best.title||"").replace(/\s*·?\s*Total vans:.*$/i,"").trim()||f.name,rows,vans:best.vans,noDsp:rows.filter(r=>r[2]==="No DSP on sheet").length,
     clash:Object.keys(towns).filter(s=>towns[s].size>1).map(s=>s+" is listed under "+[...towns[s]].join(" and "))}}
 function sheetPreview(sp,day,full){const cur=plan?plan.rows:[],df=planDiff(cur,sp.rows),lab=k=>{const [s,t,d]=k.split("|");return s+" "+hm(+t)+" "+sn(d)};
@@ -1082,7 +1082,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1206.1615",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1206.1730",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
@@ -1158,7 +1158,7 @@ $("dlg-b").addEventListener("click",async e=>{const rs=e.target.closest("[data-r
 var basePlan=null,dayPlan=null;
 function usePlan(){if(!db)return;const ok=p=>p&&Array.isArray(p.rows)&&p.rows.length;plan=ok(dayPlan)?dayPlan:ok(basePlan)?basePlan:null;
   const v=plan?plan.rows.reduce((n,a)=>n+(+a[7]),0):0;
-  $("plan-line").textContent=!plan?"No dispense plan loaded yet":(plan===dayPlan?"Sheet for this day: "+(plan.file||plan.title||"uploaded sheet")+" (by "+(plan.by||"someone")+" "+clockOf(plan.at)+" PT)":(plan.title||"Dispense sheet"))+" · "+plan.rows.length+" store slots · "+v+" vans · times are Pacific";
+  $("plan-line").textContent=!plan?"No dispense plan loaded yet":(plan===dayPlan?"Sheet for this day: "+(plan.file||plan.title||"uploaded sheet")+" (by "+(plan.by||"someone")+" "+clockOf(plan.at)+" PT)":(plan.title||"Dispense sheet"))+" · "+new Set(plan.rows.map(r=>String(r[0])+"|"+(+r[4])+"|"+r[2])).size+" store slots · "+v+" vans · times are Pacific";
   drawChips();render();drawWho()}
 function planDiff(a,b){const key=r=>String(r[0])+"|"+(+r[4])+"|"+r[2],A={},B={};(a||[]).forEach(r=>A[key(r)]=(A[key(r)]||0)+(+r[7]));(b||[]).forEach(r=>B[key(r)]=(B[key(r)]||0)+(+r[7]));
   const add=[],rem=[],chg=[];Object.keys(B).forEach(k=>{if(!(k in A))add.push([k,B[k]]);else if(A[k]!==B[k])chg.push([k,A[k],B[k]])});Object.keys(A).forEach(k=>{if(!(k in B))rem.push([k,A[k]])});
