@@ -1006,7 +1006,7 @@ async function applySheet(sp,day,std){const doc={title:sp.title,file:sp.file,she
 /* ---------- Fetch from Nash (site version, Foxdrop Fetch extension) ----------
    The extension reads the route rows on the agent's own open Nash screen, the same way the Board Sync bookmark does.
    No API and nothing runs by itself: only when someone presses Fetch from Nash. */
-const FX_EXT_VER="1.4.2";
+const FX_EXT_VER="1.5.0";
 function extVer(){return document.documentElement.getAttribute("data-fx-fetch")||""}
 function verLess(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)<(y[i]||0)}return false}
 const IS_EDGE=/Edg\//.test(navigator.userAgent),EXT_PAGE=IS_EDGE?"edge://extensions":"chrome://extensions",BROWSER=IS_EDGE?"Edge":"Chrome";
@@ -1015,7 +1015,7 @@ function fetchBox(){if(!window.FX_HOSTED)return"";const v=extVer();
   if(!v)return'<div class="fetchbox"><p><button class="btn pri" id="nf-get">Set up Fetch from Nash</button></p><p class="muted">Foxdrop Fetch is not on this Chrome yet (or it is turned off). One time, about 2 minutes. After that, one button reads Nash for you, and Auto-fetch can read it every minute.</p></div>';
   return'<div class="fetchbox"><p><button class="btn pri" id="nf-go">Fetch from Nash</button> <span class="muted">Foxdrop Fetch '+esc(v)+' on this computer'+(verLess(v,FX_EXT_VER)?", newest is "+FX_EXT_VER:"")+'</span></p><p class="muted" id="nf-msg">Keep Nash open in this '+BROWSER+' on the Road Runner board, All tab, today. '+BROWSER+' shows the Nash tab for a moment while it reads, then comes back here.</p>'+
     (verLess(v,FX_EXT_VER)?'<p class="muted">A newer Foxdrop Fetch is out'+(verLess(v,"1.1.0")?" (needed for auto-fetch)":"")+'. <button class="btn" id="nf-upd">How to update</button></p>':"")+
-    (verLess(v,"1.1.0")?"":'<p class="autorow"><label><input type="checkbox" id="nf-auto"'+(autoMin()?" checked":"")+'> <b>Auto-fetch</b> from this computer every</label> <select id="nf-every">'+[1,2,5].map(n=>'<option value="'+n+'"'+(n===(autoMin()||1)?" selected":"")+'>'+n+' min</option>').join("")+'</select></p><p class="muted" id="nf-autost">'+esc(autoStatus())+'</p>')+'</div>'}
+    (verLess(v,"1.1.0")?"":'<p class="autorow"><label><input type="checkbox" id="nf-auto"'+(autoMin()?" checked":"")+'> <b>Auto-fetch</b> from this computer every</label> <select id="nf-every">'+(verLess(v,"1.5.0")?[1,2,5]:[0.5,1,2,5]).map(n=>'<option value="'+n+'"'+(n===(autoMin()||(verLess(v,"1.5.0")?1:0.5))?" selected":"")+'>'+everyTxt(n)+'</option>').join("")+'</select></p><p class="muted" id="nf-autost">'+esc(autoStatus())+'</p>')+'</div>'}
 function wireFetch(auto){const g=$("nf-get"),f=$("nf-go"),u=$("nf-upd"),ab=$("nf-auto"),ev=$("nf-every");
   if(ab)ab.onchange=()=>setAuto(ab.checked?+ev.value:0);if(ev)ev.onchange=()=>{if(ab&&ab.checked)setAuto(+ev.value)};if(g)g.onclick=()=>openFetchSetup(false);if(f)f.onclick=runFetch;if(u)u.onclick=()=>openFetchSetup(true);if(auto&&f)runFetch()}
 function runFetch(){if(fetchBusy)return;const say=(t,bad)=>{const m=$("nf-msg");if(m){m.textContent=t;m.style.color=bad?"var(--warn)":""}};
@@ -1058,8 +1058,9 @@ function autoMin(){try{return +(localStorage.getItem("fx-auto")||0)}catch(e){ret
 function autoStatus(){const m=autoMin();
   if(!m)return nashMeta&&nashMeta.auto?"Off on this computer. The last Nash read was automatic ("+hm(nashMeta.at)+" PT, "+(nashMeta.byName||"someone")+"'s computer), so the team is covered as long as that keeps running.":"Off. When on, this computer reads Nash in the background and updates the board for everyone. Keep Nash open in a tab here.";
   if(autoOther)return"On, standing by: "+autoOther+"'s computer is reading right now. This one takes over if that one stops.";
-  if(!autoLast)return"On, every "+m+" min. First read starts within a minute.";
-  return"On, every "+m+" min. Last try "+hm(autoLast.pt)+" PT: "+(autoLast.ok?autoLast.msg:"did not work: "+autoLast.msg)}
+  if(!autoLast)return"On, every "+everyTxt(m)+". First read starts within a minute.";
+  return"On, every "+everyTxt(m)+". Last try "+hm(autoLast.pt)+" PT: "+(autoLast.ok?autoLast.msg:"did not work: "+autoLast.msg)}
+function everyTxt(m){return m<1?Math.round(m*60)+" sec":m+" min"}
 function drawAutoSt(){const s=$("nf-autost");if(s)s.textContent=autoStatus();drawFetchLabel()}
 function setAuto(min){try{min?localStorage.setItem("fx-auto",String(min)):localStorage.removeItem("fx-auto")}catch(e){}
   autoLast=null;autoOther=null;window.postMessage({fxFetch:"auto",on:!!min,minutes:min||1},location.origin);drawAutoSt()}
@@ -1271,7 +1272,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1207.0420",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1207.0450",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
