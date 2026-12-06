@@ -292,7 +292,7 @@ details.rules ul{margin:6px 0 0;padding-left:20px;max-width:900px}
 
 
 @media(prefers-reduced-motion:no-preference){.meter i{transition:width .4s}}
-</style></head><body>
+.fetchbox{border:1px solid var(--org);background:var(--orgsoft);border-radius:10px;padding:4px 12px 8px;margin:0 0 12px}.fetchbox p{margin:8px 0}.steps{padding-left:22px;margin:10px 0}.steps li{margin:0 0 10px;line-height:1.5}.fetchstate{border:1px dashed var(--line);border-radius:8px;padding:10px 12px;font-weight:600}.fetchstate.ok{border:1px solid var(--ok);color:var(--ok)}</style></head><body>
 <div id="gate" hidden><div class="gc"><h1>Foxdrop Dispatch Board</h1>
 <div id="g-main"><p>Lumisha dispatch team. Type the team code your lead gave you. You only do this once on this computer.</p>
 <label for="g-code">Team code</label><input id="g-code" type="password" autocomplete="off">
@@ -749,10 +749,10 @@ async function applyNash(p,msg){nashApplyAt=p.data.at;
     notify("Updated from Nash: "+p.changedVans+" vans changed");setTimeout(()=>{if($("dlg").open&&$("nash-msg")===msg)$("dlg").close()},1200);
     msg.textContent="Done. "+p.changedVans+" vans updated"+(Object.keys(p.ex).length?", "+Object.values(p.ex).reduce((a,e)=>a+e.list.length,0)+" extra trips on the board":"")+".";
   }catch(e){msg.textContent="Stopped after "+n+" saves ("+(e&&e.code||e)+"). Paste again to finish."}finally{bulk=false;nashApplyAt=null;render()}}
-$("b-nash").onclick=async()=>{let t="";try{if(navigator.clipboard&&navigator.clipboard.readText)t=await navigator.clipboard.readText()}catch(e){}openNash(/^\s*FXBOARD1 /.test(t||"")?t.trim():"")};
-function openNash(prefill){
-  showDlg("Update from Nash",'<p class="muted">On the Nash board (All tab), run the <b>Foxdrop Board Sync</b> bookmark, press Read all pages, then Copy for Dispatch Board. Come back here and press Ctrl+V (anywhere on the board works too).</p><p class="muted">No bookmark yet? Open the <a href="https://claude.ai/artifact/DeSUTzXH5uQowdjGZrsu2s" target="_blank" rel="noopener">Foxdrop Tools page</a> and drag <b>Foxdrop Board Sync</b> and <b>Foxdrop Stops</b> to your bookmarks bar. It is a one-time step.</p><textarea id="nash-in" rows="4" style="width:100%;font:14px monospace;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);padding:8px" placeholder="Press Ctrl+V here"></textarea><p id="nash-msg" class="muted"></p><p><button class="btn pri" id="nash-go" disabled>Update the board</button></p>');
-  const ta=$("nash-in"),msg=$("nash-msg"),go=$("nash-go");let plan1=null;ta.focus();setTimeout(()=>{if(prefill){ta.value=prefill;ta.dispatchEvent(new Event("input"))}},0);
+$("b-nash").onclick=async()=>{if(window.FX_HOSTED&&extVer()){openNash("",true);return}let t="";try{if(navigator.clipboard&&navigator.clipboard.readText)t=await navigator.clipboard.readText()}catch(e){}openNash(/^\s*FXBOARD1 /.test(t||"")?t.trim():"")};
+function openNash(prefill,autoFetch){
+  showDlg("Update from Nash",fetchBox()+'<p class="muted">'+(window.FX_HOSTED?(extVer()?"Or by hand: ":"Without it: "):"")+'On the Nash board (All tab), run the <b>Foxdrop Board Sync</b> bookmark, press Read all pages, then Copy for Dispatch Board. Come back here and press Ctrl+V (anywhere on the board works too).</p><p class="muted">No bookmark yet? Open the <a href="https://claude.ai/artifact/DeSUTzXH5uQowdjGZrsu2s" target="_blank" rel="noopener">Foxdrop Tools page</a> and drag <b>Foxdrop Board Sync</b> and <b>Foxdrop Stops</b> to your bookmarks bar. It is a one-time step.</p><textarea id="nash-in" rows="4" style="width:100%;font:14px monospace;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);padding:8px" placeholder="Press Ctrl+V here"></textarea><p id="nash-msg" class="muted"></p><p><button class="btn pri" id="nash-go" disabled>Update the board</button></p>');
+  const ta=$("nash-in"),msg=$("nash-msg"),go=$("nash-go");let plan1=null;ta.focus();wireFetch(autoFetch&&!prefill);setTimeout(()=>{if(prefill){ta.value=prefill;ta.dispatchEvent(new Event("input"))}},0);
   ta.addEventListener("input",()=>{plan1=null;go.disabled=true;const t=ta.value.trim();if(!t){msg.textContent="";return}
     let data;try{if(!/^FXBOARD1 /.test(t))throw 0;data=JSON.parse(t.slice(9))}catch(e){msg.textContent="That isn't from the Foxdrop Board Sync bookmark. Copy again from Nash.";return}
     if(!plan){msg.textContent="Load a dispense plan first.";return}
@@ -936,6 +936,50 @@ async function applySheet(sp,day,std){const doc={title:sp.title,file:sp.file,she
   if(std){await db.doc("plans/current").set(doc);if(dayPlan&&dayPlan.day===day)await db.doc("days/"+day+"/meta/plan").delete()}
   else await db.doc("days/"+day+"/meta/plan").set(Object.assign({},doc,{day,sentBy:sp.by||"",prev:dayPlan?{title:dayPlan.title||"",file:dayPlan.file||"",sheet:dayPlan.sheet||"",at:dayPlan.at||"",by:dayPlan.by||"",rows:dayPlan.rows}:null}));
   try{await addNote("Applied the dispense sheet "+sp.file+(sp.by&&sp.by!==me?" sent by "+sp.by:"")+(std?" as the standard plan":" for "+day)+": "+sp.vans+" vans ("+(sp.vans-df.va>=0?"+":"")+(sp.vans-df.va)+").")}catch(e){}}
+
+/* ---------- Fetch from Nash (site version, Foxdrop Fetch extension) ----------
+   The extension reads the route rows on the agent's own open Nash screen, the same way the Board Sync bookmark does.
+   No API and nothing runs by itself: only when someone presses Fetch from Nash. */
+const FX_EXT_VER="1.0.0";
+function extVer(){return document.documentElement.getAttribute("data-fx-fetch")||""}
+function verLess(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)<(y[i]||0)}return false}
+const IS_EDGE=/Edg\//.test(navigator.userAgent),EXT_PAGE=IS_EDGE?"edge://extensions":"chrome://extensions",BROWSER=IS_EDGE?"Edge":"Chrome";
+let fetchBusy=false;
+function fetchBox(){if(!window.FX_HOSTED)return"";const v=extVer();
+  if(!v)return'<div class="fetchbox"><p><button class="btn pri" id="nf-get">Set up Fetch from Nash</button></p><p class="muted">One time, about 2 minutes. After that, one button reads Nash for you: no bookmark, no copy and paste.</p></div>';
+  return'<div class="fetchbox"><p><button class="btn pri" id="nf-go">Fetch from Nash</button></p><p class="muted" id="nf-msg">Keep Nash open in this '+BROWSER+' on the Road Runner board, All tab, today. '+BROWSER+' shows the Nash tab for a moment while it reads, then comes back here.</p>'+
+    (verLess(v,FX_EXT_VER)?'<p class="muted">A newer Foxdrop Fetch is out. <button class="btn" id="nf-upd">How to update</button></p>':"")+'</div>'}
+function wireFetch(auto){const g=$("nf-get"),f=$("nf-go"),u=$("nf-upd");if(g)g.onclick=()=>openFetchSetup(false);if(f)f.onclick=runFetch;if(u)u.onclick=()=>openFetchSetup(true);if(auto&&f)runFetch()}
+function runFetch(){if(fetchBusy)return;const say=(t,bad)=>{const m=$("nf-msg");if(m){m.textContent=t;m.style.color=bad?"var(--warn)":""}};
+  if(!extVer()){openFetchSetup();return}
+  fetchBusy=true;const b=$("nf-go");if(b){b.disabled=true;b.textContent="Reading Nash..."}say("Starting...");
+  const stop=setTimeout(()=>finish({ok:false,msg:"No answer from the Foxdrop Fetch extension. Check it is turned on at "+EXT_PAGE+", reload this page and try again."}),240000);
+  function finish(r){clearTimeout(stop);window.removeEventListener("message",on);fetchBusy=false;
+    if(r.ok&&r.text){openNash(r.text);return}
+    const bb=$("nf-go");if(bb){bb.disabled=false;bb.textContent="Fetch from Nash"}say(r.msg||"Fetch did not work. Press it again.",true)}
+  function on(e){if(e.source!==window||!e.data||!e.data.fxFetchReply)return;const r=e.data.fxFetchReply;
+    if(r.type==="progress"){say(r.text);return}if(r.type==="done")finish(r)}
+  window.addEventListener("message",on);window.postMessage({fxFetch:"go"},location.origin)}
+function openFetchSetup(update){
+  const copyBtn='<button class="btn" id="fs-copy">Copy '+EXT_PAGE+'</button>';
+  const devWhere=IS_EDGE?"in the left menu (at the bottom)":"at the top right";
+  showDlg(update?"Update Foxdrop Fetch":"Set up Fetch from Nash",
+   (update?'<p class="muted">Same steps as the first time, but put the new files into your existing <b>foxdrop-fetch</b> folder (replace them), then on '+EXT_PAGE+' press the round reload arrow on Foxdrop Fetch from Nash.</p>':
+    '<p class="muted">One time on this computer. It works in Chrome and Edge on a computer, not on phones. It only reads what is on your own Nash screen when you press Fetch. No API, nothing runs by itself.</p>')+
+   '<ol class="steps">'+
+   '<li><a class="btn pri" id="fs-dl" href="foxdrop-fetch.zip" download="foxdrop-fetch.zip">Download Foxdrop Fetch</a></li>'+
+   '<li>Open your <b>Downloads</b> folder, right-click <b>foxdrop-fetch.zip</b>, choose <b>Extract All</b>, then <b>Extract</b>. You get a folder called <b>foxdrop-fetch</b>. Move it to <b>Documents</b> and keep it there: '+BROWSER+' uses it from that folder, so do not delete it.</li>'+
+   '<li>'+copyBtn+' then open a new tab (Ctrl+T), paste it in the address bar (Ctrl+V) and press Enter. '+BROWSER+' does not let websites open that page for you.</li>'+
+   '<li>Turn on <b>Developer mode</b> '+devWhere+'.</li>'+
+   '<li>Drag the <b>foxdrop-fetch</b> folder from File Explorer and drop it on that page. (Or press <b>Load unpacked</b> and pick the folder.) You should see <b>Foxdrop Fetch from Nash</b> appear.</li>'+
+   '<li>Come back to this tab. This box turns green by itself when it is ready. If it has not turned green after a minute, reload this page.</li></ol>'+
+   '<p id="fs-state" class="fetchstate">Waiting for Foxdrop Fetch to be added...</p><p class="muted">'+BROWSER+' may sometimes show a note about developer mode extensions. That is normal for an extension your own team made. Keep it on.</p>');
+  $("fs-copy").onclick=async()=>{let ok=false;try{await navigator.clipboard.writeText(EXT_PAGE);ok=true}catch(e){}$("fs-copy").textContent=ok?"Copied. Now Ctrl+T, Ctrl+V, Enter":EXT_PAGE+" (type this in a new tab)"};
+  const start=extVer(),poll=setInterval(()=>{const st=$("fs-state");if(!st||!$("dlg").open){clearInterval(poll);return}
+    window.postMessage({fxFetch:"ping"},location.origin);const v=extVer();
+    if(v&&(!update||v!==start)){clearInterval(poll);st.className="fetchstate ok";st.innerHTML='Foxdrop Fetch '+esc(v)+' is ready. <button class="btn pri" id="fs-now">Fetch from Nash now</button>';$("fs-now").onclick=()=>openNash("",true);drawFetchLabel()}},1500)}
+function drawFetchLabel(){const b=$("b-nash");if(b&&window.FX_HOSTED&&extVer()){b.textContent="Fetch from Nash";b.title="Read the routes on your open Nash board (Foxdrop Fetch)"}}
+drawFetchLabel();try{new MutationObserver(drawFetchLabel).observe(document.documentElement,{attributes:true,attributeFilter:["data-fx-fetch"]})}catch(e){}
 /* ---------- live data ---------- */
 function listen(){unsubs.forEach(u=>u());unsubs=[];slots={};serverSlots={};extras={};cover={};nashMeta=null;const day=$("day").value;
   clearTimeout(timer);timer=setTimeout(()=>note("The shared board can't be reached yet. Marks you make may not reach the others."),10000);
@@ -1082,7 +1126,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1206.1730",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1206.1830",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
