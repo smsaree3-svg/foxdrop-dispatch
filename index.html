@@ -515,7 +515,7 @@ function drawStart(){const el=$("start");let seen=false;try{seen=localStorage.ge
   const s1=mine.length>0,s2=!!(nashMeta&&isToday()&&ptNow().min-nashMeta.at<30);
   el.hidden=false;el.innerHTML='<h2>Start here</h2><ol>'+'<li class="'+(me?'ok':'')+'"><b>Choose your name</b> with the button at the top'+(me?': '+esc(me):', so the team sees who has which DSP.')+'</li>'+
    '<li class="'+(s1?'ok':'')+'"><b>Pick your DSPs</b> in the orange chips above'+(s1?': '+esc(mine.map(sn).join(", ")):', so you only see your vans. Others see that you have them.')+'</li>'+
-   '<li class="'+(s2?'ok':'')+'"><b>Update from Nash.</b> On the Nash board run the <b>Foxdrop Board Sync</b> bookmark, press Read all pages, then Copy. Come back and press <b>Ctrl+V</b> anywhere here. Do it again whenever you want fresh numbers.</li>'+
+   '<li class="'+(s2?'ok':'')+'"><b>Update from Nash.</b> '+(window.FX_HOSTED&&extVer()?'Keep Nash open on the Road Runner board (All tab, today) and press <b>Fetch from Nash</b> at the top. Press it again whenever you want fresh numbers, or switch on <b>More, Auto-fetch from Nash</b> on one computer.':window.FX_HOSTED?'Press <b>Update from Nash</b>, then <b>Set up Fetch from Nash</b> (2 minutes, once). After that one button reads Nash for you.':'On the Nash board run the <b>Foxdrop Board Sync</b> bookmark, press Read all pages, then Copy. Come back and press <b>Ctrl+V</b> anywhere here. Do it again whenever you want fresh numbers.')+'</li>'+
    '<li><b>Work your lanes.</b> Each dispense time has a checklist with the time each step is due, red when late. Tap a van to move it on. Press <b>Posts</b> on a lane for ready-to-copy WhatsApp updates.</li>'+
    '</ol><div class="row"><button class="btn pri" id="st-nash">Update from Nash</button><button class="btn" id="st-ok">Got it, hide this</button></div>';
   $("st-nash").onclick=()=>$("b-nash").click();$("st-ok").onclick=()=>{try{localStorage.setItem("fx-start-seen","1")}catch(e){}startForced=false;el.hidden=true}}
@@ -549,7 +549,7 @@ function byline(id){const s=slots[id];if(!s||!s.by||/^[a-z0-9_-]{16,}$/i.test(s.
 
 /* High risk: Amit's rule table of 14 Sep 2026, by start wave and contracted route length.
    "more than" is strict. 8, 9 and 11 AM waves are not in the table: 8/9 AM use the 10 AM limits and 11 AM uses the Noon limits (assumed). */
-const RISK={600:{10:["left",30],8:["left",25],6:["left",20],4:["open",1020]},720:{10:["left",30],8:["left",25],6:["left",20]},780:{8:["pct",60]},840:{8:["pct",60],6:["left",20]},900:{6:["left",20]}};
+const RISK={600:{10:["left",30],8:["left",25],6:["left",20],4:["open",1020]},720:{10:["left",30],8:["left",25],6:["left",20]},780:{8:["pct",60]},840:{8:["pct",60],6:["left",20]},900:{6:["left",20]},960:{6:["left",20]}};
 const RISK_ALIAS={480:600,540:600,660:720};
 const RISK_ORDER=[["Global","Global"],["LMS","LMS"],["Speedway","Speedway"],["Arcadia","Arcadia"],["March Y","MYL"],["Brother","Brother"],["LML","LML"],["FFD","FFD"],["LMNW","LM North West"],["ACE","ACE"],["Trax","TRAX"],["SwiftPath","SwiftPath"],["Prime","Prime"],["Skyline","Skyline"]];
 const NOTES_ORDER=[["LMS","LMS"],["Global","Global"],["Arcadia","Arcadia"],["Speedway","Speedway"],["LMNW","LM North West"],["March Y","MYL"],["Brother","Brother"],["LML","LML"],["FFD","FFD"],["ACE","ACE"],["Trax","TRAX"],["SwiftPath","SwiftPath"],["Prime","Prime"],["Skyline","Skyline"]];
@@ -705,7 +705,7 @@ function ptMinOf(iso){try{const p=new Intl.DateTimeFormat("en-CA",{timeZone:"Ame
 function stageOf(st){const s=String(st||"").toLowerCase();if(/cancel/.test(s))return 7;if(/complet/.test(s))return 6;if(/return/.test(s))return 9;if(/in progress|enroute|en route|dropoff|deliver/.test(s))return 5;if(/dispens|pickup complete|loading|scann/.test(s))return 4;if(/arriv|check/.test(s))return 3;if(/unassign/.test(s))return 1;if(/assign/.test(s))return 2;return 1}
 let nashMeta=null;
 function drawSync(){const el=$("sync-line");if(!el)return;if(!nashMeta){el.textContent="Nash: not read yet for this day.";const b=document.createElement("button");b.className="sbtn";b.textContent="Update from Nash";b.onclick=()=>$("b-nash").click();el.appendChild(b);drawStart();return}
-  const now=ptNow().min,ago=isToday()?now-nashMeta.at:null;el.textContent="Nash read at "+hm(nashMeta.at)+" PT"+(ago!=null&&ago>=0?" ("+(ago<1?"just now":ago+" min ago")+")":"")+" · "+nashMeta.n+(nashMeta.total?" of "+nashMeta.total:"")+" routes"+(nashMeta.complete?"":" (partial read)")+(nashMeta.byName?" · by "+nashMeta.byName:"")+(nashMeta.auto?" (auto)":"");el.style.color=ago!=null&&ago>20?"#ffb4a8":"";if(ago!=null&&ago>20){const b=document.createElement("button");b.className="sbtn";b.textContent="Update now";b.onclick=()=>$("b-nash").click();el.appendChild(b)}drawStart()}
+  const now=ptNow().min,ago=isToday()?now-nashMeta.at:null;el.textContent="Nash read at "+hm(nashMeta.at)+" PT"+(ago!=null&&ago>=0?" ("+(ago<1?"just now":ago+" min ago")+")":"")+" · "+nashMeta.n+(nashMeta.total?" of "+nashMeta.total:"")+" routes"+(nashMeta.complete?"":nashMeta.skip&&nashMeta.total&&nashMeta.n+nashMeta.skip>=nashMeta.total?" ("+nashMeta.skip+" more in Nash have no DSP or pickup time yet)":" (partial read)")+(nashMeta.byName?" · by "+nashMeta.byName:"")+(nashMeta.auto?" (auto)":"");el.style.color=ago!=null&&ago>20?"#ffb4a8":"";if(ago!=null&&ago>20){const b=document.createElement("button");b.className="sbtn";b.textContent="Update now";b.onclick=()=>$("b-nash").click();el.appendChild(b)}drawStart()}
 setInterval(drawSync,60000);
 function planNash(data){
   const day=$("day").value,complete=!!data.complete;
@@ -747,7 +747,7 @@ async function applyNash(p,msg){nashApplyAt=p.data.at;
     if(p.complete)for(const id of p.exOld){if(!p.ex[id]){await db.doc("days/"+p.day+"/extras/"+id).delete();await db.doc("days/"+p.day+"/slots/x-"+id).delete()}}
     for(let i=0;i<p.updates.length;i+=6){await Promise.all(p.updates.slice(i,i+6).map(([r,v])=>save(r,v,"nash")));n+=Math.min(6,p.updates.length-i);msg.textContent="Saving... "+n}
     let byName=me||"";
-    await db.doc("days/"+p.day+"/meta/nash").set({at:p.data.at,n:p.routes.length,total:p.data.total||null,complete:p.complete,by:me||uid||"",byName,appliedAt:new Date().toISOString(),auto:!!p.auto});
+    await db.doc("days/"+p.day+"/meta/nash").set({at:p.data.at,n:p.routes.length,total:p.data.total||null,complete:p.complete,by:me||uid||"",byName,appliedAt:new Date().toISOString(),auto:!!p.auto,skip:+p.data.skip||0});
     if(!p.quiet)notify("Updated from Nash: "+p.changedVans+" vans changed");setTimeout(()=>{if($("dlg").open&&$("nash-msg")===msg)$("dlg").close()},1200);
     msg.textContent="Done. "+p.changedVans+" vans updated"+(Object.keys(p.ex).length?", "+Object.values(p.ex).reduce((a,e)=>a+e.list.length,0)+" extra trips on the board":"")+".";
   }catch(e){msg.textContent="Stopped after "+n+" saves ("+(e&&e.code||e)+"). Paste again to finish."}finally{bulk=false;nashApplyAt=null;render()}}
@@ -761,7 +761,7 @@ function openNash(prefill,autoFetch){
     if(data.day!==$("day").value){msg.innerHTML="This read is from "+esc(data.day)+" but the board shows "+esc($("day").value)+". <button class=\"btn\" id=\"nash-day\">Switch the board to "+esc(data.day)+"</button>";$("nash-day").onclick=()=>{$("day").value=data.day;$("day").dispatchEvent(new Event("change"));setTimeout(()=>ta.dispatchEvent(new Event("input")),1500)};return}
     const ago=isToday()?ptNow().min-data.at:0;plan1=planNash(data);const older=nashMeta&&nashMeta.at!=null&&+nashMeta.at>data.at;
     const exN=Object.values(plan1.ex).reduce((a,e)=>a+e.list.length,0);
-    msg.innerHTML=esc(data.r.length+(data.total?" of "+data.total:"")+" routes read at "+hm(data.at)+" PT"+(ago>15?" ("+ago+" min ago, consider reading again)":"")+". ")+(older?"<b>Older read</b>: "+esc(hm(data.at))+" PT is earlier than the last update ("+esc(hm(nashMeta.at))+" PT), so no van moves back a step. ":"")+(data.complete?"":"<b>Partial read</b>: vans not in this read are left as they are. ")+esc(plan1.changedVans+" vans will change"+(exN?", "+exN+" routes are not on the plan and go on as extra trips":"")+". Bays, notes and flags you typed stay."+(plan1.kept?" "+plan1.kept+" van steps marked by hand after this read are kept.":""))+(data.d&&data.d.r?esc(" Stop details included for "+data.d.r.length+" routes (bays, returns, failed, last stop)."):"");
+    msg.innerHTML=esc(data.r.length+(data.total?" of "+data.total:"")+" routes read at "+hm(data.at)+" PT"+(ago>15?" ("+ago+" min ago, consider reading again)":"")+". ")+(older?"<b>Older read</b>: "+esc(hm(data.at))+" PT is earlier than the last update ("+esc(hm(nashMeta.at))+" PT), so no van moves back a step. ":"")+(data.complete?"":data.skip&&data.total&&data.r.length+data.skip>=data.total?"<b>"+data.skip+" route"+(data.skip>1?"s":"")+" in Nash "+(data.skip>1?"have":"has")+" no DSP or pickup time yet</b>, so "+(data.skip>1?"they are":"it is")+" left out; everything else was read. Vans not in this read are left as they are. ":"<b>Partial read</b>: vans not in this read are left as they are. ")+esc(plan1.changedVans+" vans will change"+(exN?", "+exN+" routes are not on the plan and go on as extra trips":"")+". Bays, notes and flags you typed stay."+(plan1.kept?" "+plan1.kept+" van steps marked by hand after this read are kept.":""))+(data.d&&data.d.r?esc(" Stop details included for "+data.d.r.length+" routes (bays, returns, failed, last stop)."):"");
     go.disabled=false});
   go.onclick=()=>{if(!plan1)return;go.disabled=true;applyNash(plan1,msg)}}
 /* ---------- What do I say? (response library, matcher ported from the hub's "What do I say?" tab) ---------- */
@@ -942,7 +942,7 @@ async function applySheet(sp,day,std){const doc={title:sp.title,file:sp.file,she
 /* ---------- Fetch from Nash (site version, Foxdrop Fetch extension) ----------
    The extension reads the route rows on the agent's own open Nash screen, the same way the Board Sync bookmark does.
    No API and nothing runs by itself: only when someone presses Fetch from Nash. */
-const FX_EXT_VER="1.1.0";
+const FX_EXT_VER="1.1.1";
 function extVer(){return document.documentElement.getAttribute("data-fx-fetch")||""}
 function verLess(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)<(y[i]||0)}return false}
 const IS_EDGE=/Edg\//.test(navigator.userAgent),EXT_PAGE=IS_EDGE?"edge://extensions":"chrome://extensions",BROWSER=IS_EDGE?"Edge":"Chrome";
@@ -1017,7 +1017,7 @@ window.addEventListener("message",async e=>{if(e.source!==window||!e.data)return
   const r=e.data.fxFetchReply;if(r&&r.type==="auto")autoApply(r.r);if(r&&r.type==="auto-set"&&!r.ok&&r.msg){autoLast={at:Date.now(),pt:ptNow().min,ok:false,msg:r.msg};drawAutoSt()}});
 setTimeout(()=>{if(window.FX_HOSTED&&autoMin()&&extVer()&&!verLess(extVer(),"1.1.0"))window.postMessage({fxFetch:"auto",on:true,minutes:autoMin()},location.origin)},1500);
 $("b-autof").onclick=()=>{const d=document.querySelector("details.more");if(d)d.open=false;openNash("",false)};
-drawFetchLabel();let extSeen=extVer();try{new MutationObserver(()=>{drawFetchLabel();const v=extVer();if(v&&v!==extSeen){extSeen=v;if(window.FX_HOSTED&&autoMin()&&!verLess(v,"1.1.0"))setTimeout(()=>window.postMessage({fxFetch:"auto",on:true,minutes:autoMin()},location.origin),800)}}).observe(document.documentElement,{attributes:true,attributeFilter:["data-fx-fetch"]})}catch(e){}
+drawFetchLabel();let extSeen=extVer();try{new MutationObserver(()=>{drawFetchLabel();try{drawStart()}catch(e){}const v=extVer();if(v&&v!==extSeen){extSeen=v;if(window.FX_HOSTED&&autoMin()&&!verLess(v,"1.1.0"))setTimeout(()=>window.postMessage({fxFetch:"auto",on:true,minutes:autoMin()},location.origin),800)}}).observe(document.documentElement,{attributes:true,attributeFilter:["data-fx-fetch"]})}catch(e){}
 /* ---------- live data ---------- */
 function listen(){unsubs.forEach(u=>u());unsubs=[];slots={};serverSlots={};extras={};cover={};nashMeta=null;const day=$("day").value;
   clearTimeout(timer);timer=setTimeout(()=>note("The shared board can't be reached yet. Marks you make may not reach the others."),10000);
@@ -1185,7 +1185,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1206.2045",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1206.2115",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
