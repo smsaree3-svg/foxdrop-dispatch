@@ -1016,7 +1016,7 @@ window.addEventListener("message",async e=>{if(e.source!==window||!e.data)return
   const r=e.data.fxFetchReply;if(r&&r.type==="auto")autoApply(r.r);if(r&&r.type==="auto-set"&&!r.ok&&r.msg){autoLast={at:Date.now(),pt:ptNow().min,ok:false,msg:r.msg};drawAutoSt()}});
 setTimeout(()=>{if(window.FX_HOSTED&&autoMin()&&extVer()&&!verLess(extVer(),"1.1.0"))window.postMessage({fxFetch:"auto",on:true,minutes:autoMin()},location.origin)},1500);
 $("b-autof").onclick=()=>{const d=document.querySelector("details.more");if(d)d.open=false;openNash("",false)};
-drawFetchLabel();try{new MutationObserver(drawFetchLabel).observe(document.documentElement,{attributes:true,attributeFilter:["data-fx-fetch"]})}catch(e){}
+drawFetchLabel();let extSeen=extVer();try{new MutationObserver(()=>{drawFetchLabel();const v=extVer();if(v&&v!==extSeen){extSeen=v;if(window.FX_HOSTED&&autoMin()&&!verLess(v,"1.1.0"))setTimeout(()=>window.postMessage({fxFetch:"auto",on:true,minutes:autoMin()},location.origin),800)}}).observe(document.documentElement,{attributes:true,attributeFilter:["data-fx-fetch"]})}catch(e){}
 /* ---------- live data ---------- */
 function listen(){unsubs.forEach(u=>u());unsubs=[];slots={};serverSlots={};extras={};cover={};nashMeta=null;const day=$("day").value;
   clearTimeout(timer);timer=setTimeout(()=>note("The shared board can't be reached yet. Marks you make may not reach the others."),10000);
@@ -1163,7 +1163,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1206.1930",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1206.2000",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
