@@ -677,15 +677,17 @@ function leadPosts(){const now=ptNow().min,today=isToday(),ws=waves();const post
   const d=new Date($("day").value+"T12:00:00"),dn=d.getDate(),sfx=(dn%10===1&&dn!==11)?"st":(dn%10===2&&dn!==12)?"nd":(dn%10===3&&dn!==13)?"rd":"th";
   const canc=[];let total=0,planned=0,extra=0;ws.forEach(([t,list])=>list.forEach(r=>{if(r.x)extra+=r.vans;else planned+=r.vans;const n=vansOf(r).filter(v=>v.s===7||v.s===8).length;if(n){total+=n;canc.push("Walmart - Cancelled Route - "+prog(r)+" - "+hm(r.pt)+" "+r.store+"-"+r.city+(r.state?", "+r.state:"")+" Route ("+(r.hrs||"?")+" Hrs.) X"+n)}}));
   posts.push(["High Risk Routes","*High Risk Routes*\n\n"+riskBlock(ws)]);
-  posts.push(["Returns by DSP",retTally(ws)]);
+  const rc=retCover(ws);posts.push(["Returns by DSP"+(rc.read&&rc.read<rc.out?" (read for "+rc.read+" of "+rc.out+" routes so far)":""),retTally(ws)]);
   const gif=ws.map(([t,list])=>{const l=vanLines(list,v=>v.s>=1&&v.s<=3,(r,v)=>r.store+" - "+(v.d||"driver?")+(v.b?" - Bay #"+v.b.replace(/^bay\s*#?/i,""):""));return l.length&&(!today||now>=t)?"*"+hm(t).replace(" ","")+" Routes Pending Dispense*\n\n"+l.join("\n")+"\n\nPlease confirm if the above are visible as arrived on GIF.":""}).filter(Boolean);
   if(gif.length)posts.push(["Pending dispense, GIF check",gif.join("\n\n")]);
   posts.push(["Closing notes","*Notes of the day Cancellations-Returns*\n\n`"+d.toLocaleDateString("en-US",{month:"long"})+" "+dn+sfx+"`\n\n*Cancellations*\n\n"+(canc.length?canc.join("\n\n"):"None")+"\n\nTotal: "+total+"\n\n*Van Count*\nPlanned Vans: "+planned+"\nActual Vans: "+(planned+extra-total)+(extra?"\n(includes "+extra+" extra)":"")+"\n\n*Returns breakdown (All returns up until "+hm(ptNow().min)+" PST)*\n\n"+retLines(ws)+"\n\n"+retTally(ws)+"\n\n*High Risk Routes*\n\n"+riskBlock(ws)]);
   showPosts("Lead posts"+(mine.length?" for "+mine.map(sn).join(", "):" (all DSPs)"),posts)}
-function retTally(ws){const c={};let tot=0;ws.forEach(([,list])=>list.forEach(r=>vansOf(r).forEach(v=>{const n=(v.rl||[]).filter(x=>!/^Failed/.test(x[1]||"")).length;if(n){c[codeOf(r.dsp)]=(c[codeOf(r.dsp)]||0)+n;tot+=n}})));
+/* how many routes on the road have had their stop list read (Foxdrop Fetch 1.3 reads them from the route details) */
+function retCover(ws){let read=0,out=0;ws.forEach(([,list])=>list.forEach(r=>vansOf(r).forEach(v=>{if(v.s===5||v.s===6||v.s===9){out++;if(v.da!=null)read++}})));return{read,out}}
+function retTally(ws){const rc=retCover(ws);if(!rc.read)return"Returns not read yet. Foxdrop Fetch 1.3 reads them from each route's details as auto-fetch runs (or run Foxdrop Stops in Nash, then Fetch).";const c={};let tot=0;ws.forEach(([,list])=>list.forEach(r=>vansOf(r).forEach(v=>{const n=(v.rl||[]).filter(x=>!/^Failed/.test(x[1]||"")).length;if(n){c[codeOf(r.dsp)]=(c[codeOf(r.dsp)]||0)+n;tot+=n}})));
   return NOTES_ORDER.filter(([k])=>c[k]!=null||!mine.length||mine.some(d=>codeOf(d)===k)).map(([k,l])=>l+": "+(c[k]||0)).join(" | ")+" | Total : "+tot}
 function retLines(ws){const out=[];let tot=0;ws.forEach(([,list])=>list.forEach(r=>vansOf(r).forEach(v=>{const by={};(v.rl||[]).forEach(([st,why])=>{if(/^Failed/.test(why||""))return;const k=String(why||"Returned").replace(/\.?\s*RTS\.?\s*$/i,"").trim()||"Returned";(by[k]=by[k]||[]).push(st)});Object.keys(by).forEach(k=>{const s=by[k].map(x=>"#"+x);tot+=s.length;out.push(r.store+"-"+r.city+", "+(v.d||"driver?")+" Stop "+(s.length>1?s.slice(0,-1).join(", ")+" & "+s[s.length-1]:s[0])+" "+k+". RTS")})})));
-  return out.length?out.join("\n\n")+"\n\nTotal: "+tot:"(none read yet. Run Foxdrop Stops, then Board Sync and Paste from Nash, or paste from Foxdrop Returns)"}
+  return out.length?out.join("\n\n")+"\n\nTotal: "+tot:(retCover(ws).read?"None":"(not read yet. Foxdrop Fetch 1.3 reads returns from each route's details as auto-fetch runs, or run Foxdrop Stops in Nash, then Fetch)")}
 function showPosts(title,posts){const quiet=p=>/✅/.test(p[1])&&p[1].split("\n").filter(Boolean).every(l=>/✅|^\*[^*]+\* - All /.test(l))||/^No (vans|flagged)|^None found|^No dispense/.test(p[1]);posts=posts.filter(p=>!quiet(p)).concat(posts.filter(quiet));showDlg(title,posts.map((p,i)=>'<div class="post"><h3>'+esc(p[0])+'<button class="btn" data-cp="'+i+'">Copy</button></h3><pre class="copy" id="cp'+i+'">'+esc(p[1])+'</pre></div>').join(""))}
 $("dlg-b").addEventListener("click",async e=>{const b=e.target.closest("[data-cp]");if(!b)return;const t=$("cp"+b.dataset.cp);try{await navigator.clipboard.writeText(t.textContent);b.textContent="Copied"}catch(x){const r=document.createRange();r.selectNodeContents(t);const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent="Selected, press Ctrl+C"}setTimeout(()=>b.textContent="Copy",1500)});
 function showDlg(t,html){$("dlg-t").textContent=t;$("dlg-b").innerHTML=html;$("dlg").showModal()}
@@ -717,6 +719,7 @@ function stageOf(st){const s=String(st||"").toLowerCase();if(/cancel/.test(s))re
 let nashMeta=null;
 function drawSync(){const el=$("sync-line");if(!el)return;if(!nashMeta){el.textContent="Nash: not read yet for this day.";const b=document.createElement("button");b.className="sbtn";b.textContent="Update from Nash";b.onclick=()=>$("b-nash").click();el.appendChild(b);drawStart();return}
   const now=ptNow().min,ago=isToday()?now-nashMeta.at:null;el.textContent="Nash read at "+hm(nashMeta.at)+" PT"+(ago!=null&&ago>=0?" ("+(ago<1?"just now":ago+" min ago")+")":"")+" · "+nashMeta.n+(nashMeta.total&&nashMeta.total>=nashMeta.n?" of "+nashMeta.total:"")+" routes"+(nashMeta.complete?"":nashMeta.skip&&nashMeta.total&&nashMeta.n+nashMeta.skip>=nashMeta.total?" ("+nashMeta.skip+" more in Nash have no DSP or pickup time yet)":" (partial read)")+(nashMeta.byName?" · by "+nashMeta.byName:"")+(nashMeta.auto?" (auto)":"");el.style.color=ago!=null&&ago>20?"#ffb4a8":"";if(ago!=null&&ago>20){const b=document.createElement("button");b.className="sbtn";b.textContent="Update now";b.onclick=()=>$("b-nash").click();el.appendChild(b)}
+  if(nashMeta.view){const w=document.createElement("span");w.className="oldext";w.textContent=" · Nash was showing the "+nashMeta.view+" tab, not All: switch it to All so every route is read. ";el.appendChild(w)}
   const mineOld=window.FX_HOSTED&&extVer()&&verLess(extVer(),"1.2.1"),readerOld=nashMeta.ev!=null&&nashMeta.ev!==""&&verLess(nashMeta.ev,"1.2.1")||(nashMeta.auto&&nashMeta.ev==null);
   if(mineOld||readerOld){const w=document.createElement("span");w.className="oldext";w.textContent=mineOld?" · Foxdrop Fetch on this computer is out of date ("+extVer()+"): Nash reads can miss new trips. ":" · The computer reading Nash has an old Foxdrop Fetch: new trips can be missed until it is updated. ";el.appendChild(w);
     if(mineOld){const b=document.createElement("button");b.className="sbtn";b.textContent="Update Foxdrop Fetch";b.onclick=()=>openFetchSetup(true);el.appendChild(b)}}
@@ -771,7 +774,7 @@ async function applyNash(p,msg){nashApplyAt=p.data.at;
     if(p.complete)for(const id of p.exOld){if(!p.ex[id]){await db.doc("days/"+p.day+"/extras/"+id).delete();await db.doc("days/"+p.day+"/slots/x-"+id).delete()}}
     for(let i=0;i<p.updates.length;i+=6){await Promise.all(p.updates.slice(i,i+6).map(([r,v])=>save(r,v,"nash")));n+=Math.min(6,p.updates.length-i);msg.textContent="Saving... "+n}
     let byName=me||"";
-    await db.doc("days/"+p.day+"/meta/nash").set({at:p.data.at,n:p.routes.length,total:p.data.total||null,complete:p.complete,by:me||uid||"",byName,appliedAt:new Date().toISOString(),auto:!!p.auto,ev:extVer()||"",skip:+p.data.skip||0});
+    await db.doc("days/"+p.day+"/meta/nash").set({at:p.data.at,n:p.routes.length,total:p.data.total||null,complete:p.complete,by:me||uid||"",byName,appliedAt:new Date().toISOString(),auto:!!p.auto,ev:extVer()||"",view:p.data.view||"",skip:+p.data.skip||0});
     if(!p.quiet)notify("Updated from Nash: "+p.changedVans+" vans changed");setTimeout(()=>{if($("dlg").open&&$("nash-msg")===msg)$("dlg").close()},1200);
     msg.textContent="Done. "+p.changedVans+" vans updated"+(Object.keys(p.ex).length?", "+Object.values(p.ex).reduce((a,e)=>a+e.list.length,0)+" extra trips on the board":"")+".";
   }catch(e){msg.textContent="Stopped after "+n+" saves ("+(e&&e.code||e)+"). Paste again to finish."}finally{bulk=false;nashApplyAt=null;render()}}
@@ -966,7 +969,7 @@ async function applySheet(sp,day,std){const doc={title:sp.title,file:sp.file,she
 /* ---------- Fetch from Nash (site version, Foxdrop Fetch extension) ----------
    The extension reads the route rows on the agent's own open Nash screen, the same way the Board Sync bookmark does.
    No API and nothing runs by itself: only when someone presses Fetch from Nash. */
-const FX_EXT_VER="1.2.3";
+const FX_EXT_VER="1.3.0";
 function extVer(){return document.documentElement.getAttribute("data-fx-fetch")||""}
 function verLess(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)<(y[i]||0)}return false}
 const IS_EDGE=/Edg\//.test(navigator.userAgent),EXT_PAGE=IS_EDGE?"edge://extensions":"chrome://extensions",BROWSER=IS_EDGE?"Edge":"Chrome";
@@ -1231,7 +1234,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1207.0300",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1207.0330",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
