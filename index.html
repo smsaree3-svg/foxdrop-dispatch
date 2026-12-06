@@ -292,7 +292,7 @@ details.rules ul{margin:6px 0 0;padding-left:20px;max-width:900px}
 
 
 @media(prefers-reduced-motion:no-preference){.meter i{transition:width .4s}}
-.fetchbox{border:1px solid var(--org);background:var(--orgsoft);border-radius:10px;padding:4px 12px 8px;margin:0 0 12px}.fetchbox p{margin:8px 0}.steps{padding-left:22px;margin:10px 0}.steps li{margin:0 0 10px;line-height:1.5}.fetchstate{border:1px dashed var(--line);border-radius:8px;padding:10px 12px;font-weight:600}.fetchstate.ok{border:1px solid var(--ok);color:var(--ok)}</style></head><body>
+.fetchbox{border:1px solid var(--org);background:var(--orgsoft);border-radius:10px;padding:4px 12px 8px;margin:0 0 12px}.fetchbox p{margin:8px 0}.steps{padding-left:22px;margin:10px 0}.steps li{margin:0 0 10px;line-height:1.5}.fetchstate{border:1px dashed var(--line);border-radius:8px;padding:10px 12px;font-weight:600}.fetchstate.ok{border:1px solid var(--ok);color:var(--ok)}.autorow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.autorow select{background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 6px}</style></head><body>
 <div id="gate" hidden><div class="gc"><h1>Foxdrop Dispatch Board</h1>
 <div id="g-main"><p>Lumisha dispatch team. Type the team code your lead gave you. You only do this once on this computer.</p>
 <label for="g-code">Team code</label><input id="g-code" type="password" autocomplete="off">
@@ -328,6 +328,7 @@ details.rules ul{margin:6px 0 0;padding-left:20px;max-width:900px}
         <button class="btn" id="b-asked">Questions agents asked</button>
         <button class="btn" id="b-team">Team names</button>
         <button class="btn" id="b-snd">Reminder sound: on</button>
+        <button class="btn" id="b-autof" hidden>Auto-fetch from Nash</button>
         <button class="btn" id="b-help">How to use this board</button>
         <button class="btn" id="b-lead2">I am a lead</button>
         <button class="btn" id="b-codes" hidden>Change team code</button>
@@ -703,7 +704,7 @@ function ptMinOf(iso){try{const p=new Intl.DateTimeFormat("en-CA",{timeZone:"Ame
 function stageOf(st){const s=String(st||"").toLowerCase();if(/cancel/.test(s))return 7;if(/complet/.test(s))return 6;if(/return/.test(s))return 9;if(/in progress|enroute|en route|dropoff|deliver/.test(s))return 5;if(/dispens|pickup complete|loading|scann/.test(s))return 4;if(/arriv|check/.test(s))return 3;if(/unassign/.test(s))return 1;if(/assign/.test(s))return 2;return 1}
 let nashMeta=null;
 function drawSync(){const el=$("sync-line");if(!el)return;if(!nashMeta){el.textContent="Nash: not read yet for this day.";const b=document.createElement("button");b.className="sbtn";b.textContent="Update from Nash";b.onclick=()=>$("b-nash").click();el.appendChild(b);drawStart();return}
-  const now=ptNow().min,ago=isToday()?now-nashMeta.at:null;el.textContent="Nash read at "+hm(nashMeta.at)+" PT"+(ago!=null&&ago>=0?" ("+(ago<1?"just now":ago+" min ago")+")":"")+" · "+nashMeta.n+(nashMeta.total?" of "+nashMeta.total:"")+" routes"+(nashMeta.complete?"":" (partial read)")+(nashMeta.byName?" · by "+nashMeta.byName:"");el.style.color=ago!=null&&ago>20?"#ffb4a8":"";if(ago!=null&&ago>20){const b=document.createElement("button");b.className="sbtn";b.textContent="Update now";b.onclick=()=>$("b-nash").click();el.appendChild(b)}drawStart()}
+  const now=ptNow().min,ago=isToday()?now-nashMeta.at:null;el.textContent="Nash read at "+hm(nashMeta.at)+" PT"+(ago!=null&&ago>=0?" ("+(ago<1?"just now":ago+" min ago")+")":"")+" · "+nashMeta.n+(nashMeta.total?" of "+nashMeta.total:"")+" routes"+(nashMeta.complete?"":" (partial read)")+(nashMeta.byName?" · by "+nashMeta.byName:"")+(nashMeta.auto?" (auto)":"");el.style.color=ago!=null&&ago>20?"#ffb4a8":"";if(ago!=null&&ago>20){const b=document.createElement("button");b.className="sbtn";b.textContent="Update now";b.onclick=()=>$("b-nash").click();el.appendChild(b)}drawStart()}
 setInterval(drawSync,60000);
 function planNash(data){
   const day=$("day").value,complete=!!data.complete;
@@ -745,8 +746,8 @@ async function applyNash(p,msg){nashApplyAt=p.data.at;
     if(p.complete)for(const id of p.exOld){if(!p.ex[id]){await db.doc("days/"+p.day+"/extras/"+id).delete();await db.doc("days/"+p.day+"/slots/x-"+id).delete()}}
     for(let i=0;i<p.updates.length;i+=6){await Promise.all(p.updates.slice(i,i+6).map(([r,v])=>save(r,v,"nash")));n+=Math.min(6,p.updates.length-i);msg.textContent="Saving... "+n}
     let byName=me||"";
-    await db.doc("days/"+p.day+"/meta/nash").set({at:p.data.at,n:p.routes.length,total:p.data.total||null,complete:p.complete,by:me||uid||"",byName,appliedAt:new Date().toISOString()});
-    notify("Updated from Nash: "+p.changedVans+" vans changed");setTimeout(()=>{if($("dlg").open&&$("nash-msg")===msg)$("dlg").close()},1200);
+    await db.doc("days/"+p.day+"/meta/nash").set({at:p.data.at,n:p.routes.length,total:p.data.total||null,complete:p.complete,by:me||uid||"",byName,appliedAt:new Date().toISOString(),auto:!!p.auto});
+    if(!p.quiet)notify("Updated from Nash: "+p.changedVans+" vans changed");setTimeout(()=>{if($("dlg").open&&$("nash-msg")===msg)$("dlg").close()},1200);
     msg.textContent="Done. "+p.changedVans+" vans updated"+(Object.keys(p.ex).length?", "+Object.values(p.ex).reduce((a,e)=>a+e.list.length,0)+" extra trips on the board":"")+".";
   }catch(e){msg.textContent="Stopped after "+n+" saves ("+(e&&e.code||e)+"). Paste again to finish."}finally{bulk=false;nashApplyAt=null;render()}}
 $("b-nash").onclick=async()=>{if(window.FX_HOSTED&&extVer()){openNash("",true);return}let t="";try{if(navigator.clipboard&&navigator.clipboard.readText)t=await navigator.clipboard.readText()}catch(e){}openNash(/^\s*FXBOARD1 /.test(t||"")?t.trim():"")};
@@ -940,7 +941,7 @@ async function applySheet(sp,day,std){const doc={title:sp.title,file:sp.file,she
 /* ---------- Fetch from Nash (site version, Foxdrop Fetch extension) ----------
    The extension reads the route rows on the agent's own open Nash screen, the same way the Board Sync bookmark does.
    No API and nothing runs by itself: only when someone presses Fetch from Nash. */
-const FX_EXT_VER="1.0.0";
+const FX_EXT_VER="1.1.0";
 function extVer(){return document.documentElement.getAttribute("data-fx-fetch")||""}
 function verLess(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)<(y[i]||0)}return false}
 const IS_EDGE=/Edg\//.test(navigator.userAgent),EXT_PAGE=IS_EDGE?"edge://extensions":"chrome://extensions",BROWSER=IS_EDGE?"Edge":"Chrome";
@@ -948,8 +949,10 @@ let fetchBusy=false;
 function fetchBox(){if(!window.FX_HOSTED)return"";const v=extVer();
   if(!v)return'<div class="fetchbox"><p><button class="btn pri" id="nf-get">Set up Fetch from Nash</button></p><p class="muted">One time, about 2 minutes. After that, one button reads Nash for you: no bookmark, no copy and paste.</p></div>';
   return'<div class="fetchbox"><p><button class="btn pri" id="nf-go">Fetch from Nash</button></p><p class="muted" id="nf-msg">Keep Nash open in this '+BROWSER+' on the Road Runner board, All tab, today. '+BROWSER+' shows the Nash tab for a moment while it reads, then comes back here.</p>'+
-    (verLess(v,FX_EXT_VER)?'<p class="muted">A newer Foxdrop Fetch is out. <button class="btn" id="nf-upd">How to update</button></p>':"")+'</div>'}
-function wireFetch(auto){const g=$("nf-get"),f=$("nf-go"),u=$("nf-upd");if(g)g.onclick=()=>openFetchSetup(false);if(f)f.onclick=runFetch;if(u)u.onclick=()=>openFetchSetup(true);if(auto&&f)runFetch()}
+    (verLess(v,FX_EXT_VER)?'<p class="muted">A newer Foxdrop Fetch is out'+(verLess(v,"1.1.0")?" (needed for auto-fetch)":"")+'. <button class="btn" id="nf-upd">How to update</button></p>':"")+
+    (verLess(v,"1.1.0")?"":'<p class="autorow"><label><input type="checkbox" id="nf-auto"'+(autoMin()?" checked":"")+'> <b>Auto-fetch</b> from this computer every</label> <select id="nf-every">'+[1,2,5].map(n=>'<option value="'+n+'"'+(n===(autoMin()||1)?" selected":"")+'>'+n+' min</option>').join("")+'</select></p><p class="muted" id="nf-autost">'+esc(autoStatus())+'</p>')+'</div>'}
+function wireFetch(auto){const g=$("nf-get"),f=$("nf-go"),u=$("nf-upd"),ab=$("nf-auto"),ev=$("nf-every");
+  if(ab)ab.onchange=()=>setAuto(ab.checked?+ev.value:0);if(ev)ev.onchange=()=>{if(ab&&ab.checked)setAuto(+ev.value)};if(g)g.onclick=()=>openFetchSetup(false);if(f)f.onclick=runFetch;if(u)u.onclick=()=>openFetchSetup(true);if(auto&&f)runFetch()}
 function runFetch(){if(fetchBusy)return;const say=(t,bad)=>{const m=$("nf-msg");if(m){m.textContent=t;m.style.color=bad?"var(--warn)":""}};
   if(!extVer()){openFetchSetup();return}
   fetchBusy=true;const b=$("nf-go");if(b){b.disabled=true;b.textContent="Reading Nash..."}say("Starting...");
@@ -978,7 +981,41 @@ function openFetchSetup(update){
   const start=extVer(),poll=setInterval(()=>{const st=$("fs-state");if(!st||!$("dlg").open){clearInterval(poll);return}
     window.postMessage({fxFetch:"ping"},location.origin);const v=extVer();
     if(v&&(!update||v!==start)){clearInterval(poll);st.className="fetchstate ok";st.innerHTML='Foxdrop Fetch '+esc(v)+' is ready. <button class="btn pri" id="fs-now">Fetch from Nash now</button>';$("fs-now").onclick=()=>openNash("",true);drawFetchLabel()}},1500)}
-function drawFetchLabel(){const b=$("b-nash");if(b&&window.FX_HOSTED&&extVer()){b.textContent="Fetch from Nash";b.title="Read the routes on your open Nash board (Foxdrop Fetch)"}}
+function drawFetchLabel(){const af=$("b-autof");if(af)af.hidden=!(window.FX_HOSTED&&extVer()&&!verLess(extVer(),"1.1.0"));const b=$("b-nash");if(b&&window.FX_HOSTED&&extVer()){b.textContent=autoMin()&&!verLess(extVer(),"1.1.0")?"Fetch from Nash · Auto":"Fetch from Nash";b.title="Read the routes on your open Nash board (Foxdrop Fetch)"}}
+
+/* ---------- Auto-fetch (Foxdrop Fetch 1.1) ----------
+   One computer reads Nash for the whole team on a timer; every board updates from the shared database.
+   If that computer goes quiet for 2.5 minutes, the next board with auto-fetch on takes over. Screen only, no API. */
+let DEV="";try{DEV=localStorage.getItem("fx-dev")||"";if(!DEV){DEV="d"+Math.random().toString(36).slice(2,10);localStorage.setItem("fx-dev",DEV)}}catch(e){DEV="d"+Math.random().toString(36).slice(2,10)}
+let autoLast=null,autoOther=null;
+function autoMin(){try{return +(localStorage.getItem("fx-auto")||0)}catch(e){return 0}}
+function autoStatus(){const m=autoMin();
+  if(!m)return nashMeta&&nashMeta.auto?"Off on this computer. The last Nash read was automatic ("+hm(nashMeta.at)+" PT, "+(nashMeta.byName||"someone")+"'s computer), so the team is covered as long as that keeps running.":"Off. When on, this computer reads Nash in the background and updates the board for everyone. Keep Nash open in a tab here.";
+  if(autoOther)return"On, standing by: "+autoOther+"'s computer is reading right now. This one takes over if that one stops.";
+  if(!autoLast)return"On, every "+m+" min. First read starts within a minute.";
+  return"On, every "+m+" min. Last try "+hm(autoLast.pt)+" PT: "+(autoLast.ok?autoLast.msg:"did not work: "+autoLast.msg)}
+function drawAutoSt(){const s=$("nf-autost");if(s)s.textContent=autoStatus();drawFetchLabel()}
+function setAuto(min){try{min?localStorage.setItem("fx-auto",String(min)):localStorage.removeItem("fx-auto")}catch(e){}
+  autoLast=null;autoOther=null;window.postMessage({fxFetch:"auto",on:!!min,minutes:min||1},location.origin);drawAutoSt()}
+async function autoTick(){const m=autoMin();
+  if(!m||!extVer()||verLess(extVer(),"1.1.0")||!db||!writable||!plan||!isToday())return false;
+  try{const f=await db.doc("days/"+$("day").value+"/meta/fetcher").get(),d=f.exists?f.data():null;
+    if(d&&d.dev!==DEV&&Date.now()-Date.parse(d.at)<150000){autoOther=d.by||"another agent";drawAutoSt();return false}}catch(e){}
+  autoOther=null;return true}
+async function autoApply(r){autoLast={at:Date.now(),pt:ptNow().min,ok:!!(r&&r.ok),msg:(r&&r.msg)||""};
+  if(!r||!r.ok||!r.text){drawAutoSt();return}
+  let data;try{data=JSON.parse(r.text.slice(9))}catch(e){autoLast.ok=false;autoLast.msg="unreadable result";drawAutoSt();return}
+  if(data.day!==$("day").value||!plan){autoLast.msg="skipped, the board shows another day";drawAutoSt();return}
+  if(bulk){autoLast.msg="skipped, a save was running";drawAutoSt();return}
+  const pl=planNash(data);pl.quiet=true;pl.auto=true;const m={textContent:""};
+  await applyNash(pl,m);
+  try{await db.doc("days/"+data.day+"/meta/fetcher").set({dev:DEV,by:me||"",at:new Date().toISOString(),every:autoMin()})}catch(e){}
+  autoLast.msg=data.r.length+(data.total?" of "+data.total:"")+" routes read, "+(pl.changedVans?pl.changedVans+" vans changed":"no changes");drawAutoSt()}
+window.addEventListener("message",async e=>{if(e.source!==window||!e.data)return;
+  if(e.data.fxTick){const go=await autoTick();window.postMessage({fxTickReply:{id:e.data.fxTick.id,go}},location.origin);return}
+  const r=e.data.fxFetchReply;if(r&&r.type==="auto")autoApply(r.r);if(r&&r.type==="auto-set"&&!r.ok&&r.msg){autoLast={at:Date.now(),pt:ptNow().min,ok:false,msg:r.msg};drawAutoSt()}});
+setTimeout(()=>{if(window.FX_HOSTED&&autoMin()&&extVer()&&!verLess(extVer(),"1.1.0"))window.postMessage({fxFetch:"auto",on:true,minutes:autoMin()},location.origin)},1500);
+$("b-autof").onclick=()=>{const d=document.querySelector("details.more");if(d)d.open=false;openNash("",false)};
 drawFetchLabel();try{new MutationObserver(drawFetchLabel).observe(document.documentElement,{attributes:true,attributeFilter:["data-fx-fetch"]})}catch(e){}
 /* ---------- live data ---------- */
 function listen(){unsubs.forEach(u=>u());unsubs=[];slots={};serverSlots={};extras={};cover={};nashMeta=null;const day=$("day").value;
@@ -1126,7 +1163,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1206.1830",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1206.1930",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
