@@ -597,7 +597,9 @@ let bulk=false;
 let inFlight=0;const waitQ=[];const slot=()=>new Promise(res=>{if(inFlight<6){inFlight++;res()}else waitQ.push(res)});const unslot=()=>{const n=waitQ.shift();if(n)n();else inFlight--};
 /* Each change is recorded as "what this agent changed" (van number + field), never as a full copy of the card.
    Only those fields are sent, so a change made by someone else in the meantime is never written over. */
-function vdiff(a,b){const d={};b.forEach((x,i)=>{const o=a[i]||{},f={};Object.keys(x).forEach(k=>{if(JSON.stringify(x[k])!==JSON.stringify(o[k]))f[k]=x[k]});if(Object.keys(f).length)d[String(i)]=f});return d}
+/* a field taken off a van (a cleared return list, a moved-time label, a Walmart mark) is sent as null, or the old value stays in the database for good */
+const jn=x=>JSON.stringify(x==null?null:x),vjson=v=>JSON.stringify(v,(k,x)=>x===null?undefined:x);
+function vdiff(a,b){const d={};b.forEach((x,i)=>{const o=a[i]||{},f={};Object.keys(x).forEach(k=>{if(jn(x[k])!==jn(o[k]))f[k]=x[k]===undefined?null:x[k]});Object.keys(o).forEach(k=>{if(!(k in x)&&o[k]!=null)f[k]=null});if(Object.keys(f).length)d[String(i)]=f});return d}
 function mergeD(t,d){Object.keys(d).forEach(i=>{t[i]=Object.assign(t[i]||{},d[i])});return t}
 function overlay(id){const P=pending[id],s=serverSlots[id];if(!P)return s;const v=slotVans(s,P.n);[P.fly,P.send].forEach(d=>d&&Object.keys(d).forEach(i=>{if(+i<v.length)Object.assign(v[i],d[i])}));return Object.assign({},s||{store:P.r.store,dsp:P.r.dsp,pt:P.r.pt},{vm:toMap(v)})}
 async function writeSlot(r,diff,src,n){const id=slotId(r),ref=db.doc("days/"+$("day").value+"/slots/"+id),srv=serverSlots[id],meta=Object.assign({by:me||uid||"",at:new Date().toISOString(),src:src||""},src==="nash"&&nashApplyAt!=null?{na:nashApplyAt}:{});
@@ -762,7 +764,7 @@ function planNash(data){
     const wmtX=got.some(x=>x.s===7&&/merchant/i.test(x.status||""));
     nv.forEach((v,i)=>{if(used[i])return;if(wmtX){if(v.s===0||v.wc){v.s=7;v.wc=1;v.p=""}}else if(v.wc&&complete&&!newer){v.s=0;delete v.wc}});
     if(dd.length){const c=codeOf(r.dsp);nv.forEach(v=>applyDet(r.store,c,v,nv.length===1))}
-    if(JSON.stringify(nv)!==JSON.stringify(old)){changedVans+=nv.filter((v,i)=>JSON.stringify(v)!==JSON.stringify(old[i])).length;updates.push([r,nv])}});
+    if(vjson(nv)!==vjson(old)){changedVans+=nv.filter((v,i)=>vjson(v)!==vjson(old[i])).length;updates.push([r,nv])}});
   const ex={};Object.keys(groups).forEach(k=>groups[k].forEach(x=>{if(x.s===7)return;const w=waveMin(x.min),id="nash-"+(x.store+"-"+w+"-"+x.code).replace(/[^A-Za-z0-9_-]+/g,"_");const e=ex[id]=ex[id]||{store:x.store,code:x.code,pt:w,list:[]};e.list.push(x)}));
   const exOld=Object.keys(extras).filter(id=>id.startsWith("nash-"));
   return{day,complete,routes,updates,changedVans,ex,exOld,data,applyDet,detN:dd.length,kept}}
@@ -1011,7 +1013,7 @@ async function applySheet(sp,day,std){const doc={title:sp.title,file:sp.file,she
 /* ---------- Fetch from Nash (site version, Foxdrop Fetch extension) ----------
    The extension reads the route rows on the agent's own open Nash screen, the same way the Board Sync bookmark does.
    No API and nothing runs by itself: only when someone presses Fetch from Nash. */
-const FX_EXT_VER="1.5.5";
+const FX_EXT_VER="1.5.6";
 function extVer(){return document.documentElement.getAttribute("data-fx-fetch")||""}
 function verLess(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)<(y[i]||0)}return false}
 const IS_EDGE=/Edg\//.test(navigator.userAgent),EXT_PAGE=IS_EDGE?"edge://extensions":"chrome://extensions",BROWSER=IS_EDGE?"Edge":"Chrome";
@@ -1277,7 +1279,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1207.0735",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1207.0805",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
