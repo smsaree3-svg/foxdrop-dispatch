@@ -751,7 +751,7 @@ function planNash(data){
   pairs.sort((a,b)=>a.w-b.w).forEach(q=>{const t=take[slotId(q.r)]=take[slotId(q.r)]||[];const i=groups[q.k].indexOf(q.x);if(i<0||t.length>=q.r.vans)return;groups[q.k].splice(i,1);t.push(q.x)});
   const det={},dd=data.d&&Array.isArray(data.d.r)?data.d.r:[];dd.forEach(a=>{const x={store:String(a[0]),code:codeOf(a[1]),driver:a[2]||"",bay:a[3]||"",total:+a[4]||0,done:+a[5]||0,returned:+a[6]||0,failed:+a[7]||0,open:+a[8]||0,last:a[9]==null?null:+a[9],ret:Array.isArray(a[10])?a[10]:[],lastStop:a[11]==null?null:String(a[11]),at:a[12]==null?null:+a[12],used:false};(det[x.store]=det[x.store]||[]).push(x)});
   const applyDet=(store,code,v,only)=>{const L=det[store]||[];let x=null;const k=nrm(v.d);if(k)x=L.find(y=>!y.used&&nrm(y.driver)===k);if(!x&&only){const c=L.filter(y=>!y.used&&y.code===code);if(c.length===1)x=c[0]}if(!x)return;x.used=true;
-    if(!v.b&&x.bay)v.b=x.bay.replace(/^#/,"");if(!v.d&&x.driver)v.d=x.driver;if(x.total)v.p=x.done+"/"+x.total;v.rt=x.returned;v.fa=x.failed;v.la=x.last;v.ls=x.lastStop;if(x.ret.length)v.rl=x.ret.slice(0,40);else delete v.rl;v.da=x.at!=null?x.at:data.d.at};
+    if(!v.b&&x.bay)v.b=x.bay.replace(/^#/,"");if(!v.d&&x.driver)v.d=x.driver;if(x.total)v.p=x.done+"/"+x.total;v.rt=x.returned;v.fa=x.failed;v.la=x.last;v.ls=x.lastStop;if(x.ret.length)v.rl=x.ret.slice(0,40);else delete v.rl;v.da=x.at!=null?x.at:(v.da!=null?v.da:data.d.at)};
   const updates=[];let changedVans=0,kept=0;
   rows.forEach(r=>{const id=slotId(r),old=vansOf(r),srv=serverSlots[id],manualAt=srv&&srv.src!=="nash"&&srv.at?ptMinOf(srv.at):null,newer=(manualAt!=null&&manualAt>data.at)||(srv&&srv.na!=null&&+srv.na>data.at),got=(take[id]||[]).slice().sort((a,b)=>b.s-a.s),nv=old.map(v=>Object.assign({},v)),used=new Array(nv.length).fill(false);
     const fill=(i,x)=>{used[i]=true;if(nv[i].wc)delete nv[i].wc;const hand=nv[i].hs!=null&&nv[i].hs===nv[i].s;nv[i].ns=x.s;if(waveMin(x.min)!==waveMin(r.pt))nv[i].mv=x.min;else if(nv[i].mv!=null)delete nv[i].mv;if(x.s<nv[i].s&&x.s!==7&&(newer||hand)){kept++}else{nv[i].s=x.s;if(nv[i].hs!=null)nv[i].hs=null}if(x.driver)nv[i].d=x.driver;if(x.bay&&(!nv[i].b||nv[i].bn)){nv[i].b=x.bay;nv[i].bn=1}nv[i].p=x.stops!=null?(x.done||0)+"/"+x.stops:nv[i].p;if(x.box&&!/box truck/i.test(nv[i].n))nv[i].n=(nv[i].n?nv[i].n+" · ":"")+"Box truck group in Nash";const rc=codeOf(r.dsp);if(x.code!==rc&&!/created under/i.test(nv[i].n))nv[i].n=(nv[i].n?nv[i].n+" · ":"")+"Created under "+x.code+" in Nash"};
@@ -1011,7 +1011,7 @@ async function applySheet(sp,day,std){const doc={title:sp.title,file:sp.file,she
 /* ---------- Fetch from Nash (site version, Foxdrop Fetch extension) ----------
    The extension reads the route rows on the agent's own open Nash screen, the same way the Board Sync bookmark does.
    No API and nothing runs by itself: only when someone presses Fetch from Nash. */
-const FX_EXT_VER="1.5.4";
+const FX_EXT_VER="1.5.5";
 function extVer(){return document.documentElement.getAttribute("data-fx-fetch")||""}
 function verLess(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)<(y[i]||0)}return false}
 const IS_EDGE=/Edg\//.test(navigator.userAgent),EXT_PAGE=IS_EDGE?"edge://extensions":"chrome://extensions",BROWSER=IS_EDGE?"Edge":"Chrome";
@@ -1277,7 +1277,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1207.0610",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1207.0735",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
