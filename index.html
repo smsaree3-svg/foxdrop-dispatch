@@ -749,11 +749,11 @@ function pcParse(text,rows){const ds=[...new Set(rows.map(r=>r.dsp))],cities={};
     const rest=sm[2]||"",cm=/\((\d{1,3})\)/.exec(rest)||/\b(\d{1,3})\s*(?:trips?|routes?|vans?)\b/i.exec(rest);
     out.push({store:sm[1],rest,n:cm?+cm[1]:null,k:k||sec.k,t:tm!=null?tm:sec.t,d:d||sec.d,line:l})});
   return out}
-function pcCheck(text){if(!plan)return{err:"Load the dispense plan first."};
+function pcCheck(text,onlyMine){if(!plan)return{err:"Load the dispense plan first."};
   const rows=rowsOf(),ws=waves(()=>true),items=pcParse(text,rows).filter(it=>it.k);
   if(!items.length)return{err:"No store lines found. Paste the post as it is, with its title line (for example *Tracking 12 PM Pending Trip Creation - Arcadia*)."};
   const secs={},order=[];
-  items.forEach(it=>{const near=pcWave(it.t,ws),key=it.k[0]+"|"+near+"|"+(it.d||"");if(!secs[key]){secs[key]={k:it.k,near,d:it.d,items:[],rows:ws.filter(([t])=>near==null||t===near).flatMap(w=>w[1]).filter(r=>!it.d||r.dsp===it.d)};order.push(key)}secs[key].items.push(it)});
+  items.forEach(it=>{const near=pcWave(it.t,ws),key=it.k[0]+"|"+near+"|"+(it.d||"");if(!secs[key]){secs[key]={k:it.k,near,d:it.d,items:[],rows:ws.filter(([t])=>near==null||t===near).flatMap(w=>w[1]).filter(r=>it.d?r.dsp===it.d:!onlyMine||!mine.length||mine.indexOf(r.dsp)>-1)};order.push(key)}secs[key].items.push(it)});
   const nameMatch=(a,b)=>{const x=pcNorm(a).trim().split(" ").filter(w=>w.length>1),y=pcNorm(b).trim().split(" ").filter(w=>w.length>1);if(!x.length||!y.length)return false;const hit=x.filter(w=>y.some(z=>z===w||(w.length>3&&z.indexOf(w)===0)||(z.length>3&&w.indexOf(z)===0))).length;return hit>=Math.min(2,x.length,y.length)};
   const where=st=>{const rs=rows.filter(r=>r.store===st);return rs.length?rs.map(r=>hm(r.pt)+" "+sn(r.dsp)).join(", "):""};
   let bad=0;const out=order.map(key=>{const S=secs[key],K=S.k,test=K[2],lines=[],named=new Set();
@@ -777,7 +777,7 @@ function pcCheck(text){if(!plan)return{err:"Load the dispense plan first."};
       if(!hit){lines.push(["info",label+" - "+nm+": no van with this driver on the board"]);return}
       if(test(hit))lines.push(["ok",label+" - "+nm+": still "+K[3]+" ("+STAGES[hit.s]+")"]);
       else{bad++;lines.push(["bad",label+" - "+nm+": already "+STAGES[hit.s]+" in Nash"])}});
-    if(S.near!=null||S.d){S.rows.forEach(r=>{if(named.has(r.store))return;const n=vansOf(r).filter(test).length;if(n&&!S.items.some(it=>it.all)){bad++;lines.push(["bad","Missing from the post: "+r.store+" - "+r.city+" ("+n+" "+K[3]+")"])}})}
+    if(S.near!=null||S.d){S.rows.forEach(r=>{if(named.has(r.store))return;const n=vansOf(r).filter(test).length;if(n&&!S.items.some(it=>it.all)){bad++;lines.push(["bad","Missing from the post: "+r.store+" - "+r.city+" ("+(S.d?"":sn(r.dsp)+", ")+n+" "+K[3]+")"])}})}
     const TT={create:"Pending trip creation",driver:"Pending driver assignment",checkin:"Pending check-in",dispense:"Pending dispense",depart:"Pending departure"};
     const title=(S.near!=null?hm(S.near)+" ":"")+TT[K[0]]+(S.d?" - "+sn(S.d):"")+(S.near==null?" (whole day)":"");
     return{title,lines}});
@@ -788,8 +788,8 @@ function pcText(R){const now=ptNow();const head="*Checked against live Nash, "+h
 function openCheck(){
   showDlg("Check a post against Nash",'<p class="muted">Paste a WhatsApp post here (the lead\'s tracking list, a lane post or a DSP update). The board checks every line against live Nash and lists what is different.</p>'+
     '<textarea id="pc-in" rows="7" style="width:100%;font:14px/1.4 inherit;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);padding:8px" placeholder="*Tracking 12 PM Pending Trip Creation - Arcadia*&#10;1914 - Highland (2)&#10;5930 - Anaheim (2)"></textarea>'+
-    '<p><button class="btn pri" id="pc-go">Check</button></p><div class="pc" id="pc-out"></div>');
-  const ta=$("pc-in"),go=()=>{const o=$("pc-out"),t=ta.value.trim();if(!t){o.innerHTML="";return}const R=pcCheck(t);
+    '<p><button class="btn pri" id="pc-go">Check</button>'+(mine.length?' <label style="margin-left:10px"><input type="checkbox" id="pc-mine"> Only my DSPs ('+esc(mine.map(sn).join(", "))+')</label>':'')+'</p><p class="muted" style="margin:0">A post that names no DSP is checked against all DSPs, like the lead\'s tracking list.</p><div class="pc" id="pc-out"></div>');
+  const ta=$("pc-in"),go=()=>{const o=$("pc-out"),t=ta.value.trim();if(!t){o.innerHTML="";return}const R=pcCheck(t,!!($("pc-mine")&&$("pc-mine").checked));
     if(R.err){o.innerHTML='<p class="warnt">'+esc(R.err)+'</p>';return}
     const sync=(($("sync-line")||{}).textContent||"").replace(/Update (from Nash|now)/g,"").trim(),stale=/partial|(\d+) min ago/.test(sync)&&(!/(\d+) min ago/.test(sync)||+/(\d+) min ago/.exec(sync)[1]>=3);
     o.innerHTML=(sync?'<p class="'+(stale?"warnt":"muted")+'">'+esc(sync)+(stale?" · press Update from Nash first for a fair check":"")+'</p>':"")+
@@ -798,7 +798,7 @@ function openCheck(){
         return'<h3>'+esc(sc.title)+'</h3>'+(bd.length?'<ul>'+bd.map(li).join("")+'</ul>':"")+(ok.length?(bd.length?'<details><summary class="muted">'+ok.length+' line'+(ok.length>1?"s":"")+' match</summary><ul>'+ok.map(li).join("")+'</ul></details>':'<ul>'+ok.map(li).join("")+'</ul>'):"")}).join("")+
       '<pre class="copy" id="pc-reply" hidden>'+esc(pcText(R))+'</pre><p><button class="btn" id="pc-cp">Copy the differences</button> <button class="btn wa" data-wa="pc-reply">Send on WhatsApp</button></p>';
     $("pc-cp").onclick=()=>copyText($("pc-reply").textContent,$("pc-cp"))};
-  $("pc-go").onclick=go;let tm=null;ta.addEventListener("input",()=>{clearTimeout(tm);tm=setTimeout(go,400)});ta.focus()}
+  $("pc-go").onclick=go;if($("pc-mine"))$("pc-mine").onchange=go;let tm=null;ta.addEventListener("input",()=>{clearTimeout(tm);tm=setTimeout(go,400)});ta.focus()}
 $("b-check").onclick=openCheck;
 
 /* ---------- Day review ----------
@@ -1453,7 +1453,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1207.2110",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1207.2120",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
