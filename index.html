@@ -264,6 +264,8 @@ details.more .mlist .btn{text-align:left;width:100%}
 .toast[hidden]{display:none}.toast span{flex:1}.toast .btn{min-height:36px;padding:4px 10px;color:#eceae6;border-color:#3a404b}
 dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);max-width:min(640px,92vw);padding:18px}
 dialog::backdrop{background:#0008}
+.btn.wa{border-color:#25D366}.btn.wa::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#25D366;margin-right:6px;vertical-align:middle}
+.pc h3{font-size:16px;margin:14px 0 6px}.pc ul{margin:0;padding-left:0;list-style:none;display:grid;gap:4px}.pc li{padding:6px 10px;border-radius:8px;border:1px solid var(--line)}.pc li.ok{border-color:var(--ok)}.pc li.bad{border-color:var(--warn);background:var(--orgsoft)}.pc li.info{color:var(--ink2)}.pc .pcsum{font-weight:700;margin:10px 0}
 pre.copy{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;max-height:50vh;overflow:auto;font-size:14px}
 .muted{color:var(--ink2);font-size:14px}
 @media(max-width:600px){.wv{min-width:130px}}
@@ -313,6 +315,7 @@ details.rules ul{margin:6px 0 0;padding-left:20px;max-width:900px}
       <button class="btn say" id="b-say" aria-pressed="false" title="Paste a DSP message, get the reply">What do I say?</button>
       <button class="btn" id="b-sum" aria-pressed="false" title="One row per DSP">Summary</button>
       <button class="btn" id="b-lead" title="Missing trips, tracker, release notice, closing notes">Lead posts</button>
+      <button class="btn" id="b-check" title="Paste a WhatsApp post and check every line against live Nash">Check a post</button>
       <button class="btn me" id="b-me" title="Who is using this screen">Choose your name</button>
       <button class="btn" id="b-theme" title="Light, dark, or follow Windows">Theme</button>
       <details class="more"><summary class="btn">More</summary><div class="mlist">
@@ -397,7 +400,7 @@ details.rules ul{margin:6px 0 0;padding-left:20px;max-width:900px}
 <div class="errtip" id="errtip" hidden role="alert"><span>Something went wrong on this screen.</span><button class="btn pri" id="errtip-go">Report it</button><button class="btn" id="errtip-x" aria-label="Dismiss">×</button></div>
 <div class="dropall" id="dropall" hidden>Drop the dispense sheet to send it as a ticket</div>
 <div class="undo" id="undo" hidden role="status"><span id="undo-t"></span><button class="btn" id="undo-b">Undo</button></div>
-<div id="toast" class="toast" hidden role="status"><span id="toast-t"></span><button class="btn pri" id="toast-c">Copy</button><button class="btn" id="toast-x" aria-label="Dismiss">×</button></div>
+<div id="toast" class="toast" hidden role="status"><span id="toast-t"></span><button class="btn pri" id="toast-c">Copy</button><button class="btn wa" data-wa="toast-t">WhatsApp</button><button class="btn" id="toast-x" aria-label="Dismiss">×</button></div>
 <aside id="s-panel" class="spanel" hidden aria-label="What do I say?">
   <div class="shead"><h2>What do I say?</h2><button class="btn" id="s-x">Close</button></div>
   <p class="muted" style="margin:0 0 6px">Paste the DSP's message from WhatsApp, or describe it in your own words. Wrong wording is fine.</p>
@@ -697,11 +700,106 @@ function retTally(ws){const rc=retCover(ws);if(!rc.read)return"Returns not read 
   return NOTES_ORDER.filter(([k])=>c[k]!=null||!mine.length||mine.some(d=>codeOf(d)===k)).map(([k,l])=>l+": "+(c[k]||0)).join(" | ")+" | Total : "+tot}
 function retLines(ws){const out=[];let tot=0;ws.forEach(([,list])=>list.forEach(r=>vansOf(r).forEach(v=>{const by={};(v.rl||[]).forEach(([st,why])=>{if(/^Failed/.test(why||""))return;const k=String(why||"Returned").replace(/\.?\s*RTS\.?\s*$/i,"").trim()||"Returned";(by[k]=by[k]||[]).push(st)});Object.keys(by).forEach(k=>{const s=by[k].map(x=>"#"+x);tot+=s.length;out.push(r.store+"-"+r.city+", "+(v.d||"driver?")+" Stop "+(s.length>1?s.slice(0,-1).join(", ")+" & "+s[s.length-1]:s[0])+" "+k+". RTS")})})));
   return out.length?out.join("\n\n")+"\n\nTotal: "+tot:(retCover(ws).read?"None":"(not read yet. Foxdrop Fetch 1.3 reads returns from each route's details as auto-fetch runs, or run Foxdrop Stops in Nash, then Fetch)")}
-function showPosts(title,posts){const quiet=p=>/✅/.test(p[1])&&p[1].split("\n").filter(Boolean).every(l=>/✅|^\*[^*]+\* - All /.test(l))||/^No (vans|flagged)|^None found|^No dispense/.test(p[1]);posts=posts.filter(p=>!quiet(p)).concat(posts.filter(quiet));showDlg(title,posts.map((p,i)=>'<div class="post"><h3>'+esc(p[0])+'<button class="btn" data-cp="'+i+'">Copy</button></h3><pre class="copy" id="cp'+i+'">'+esc(p[1])+'</pre></div>').join(""))}
+function showPosts(title,posts){const quiet=p=>/✅/.test(p[1])&&p[1].split("\n").filter(Boolean).every(l=>/✅|^\*[^*]+\* - All /.test(l))||/^No (vans|flagged)|^None found|^No dispense/.test(p[1]);posts=posts.filter(p=>!quiet(p)).concat(posts.filter(quiet));showDlg(title,posts.map((p,i)=>'<div class="post"><h3>'+esc(p[0])+'<span><button class="btn" data-cp="'+i+'">Copy</button> <button class="btn wa" data-wa="cp'+i+'">WhatsApp</button></span></h3><pre class="copy" id="cp'+i+'">'+esc(p[1])+'</pre></div>').join(""))}
 $("dlg-b").addEventListener("click",async e=>{const b=e.target.closest("[data-cp]");if(!b)return;const t=$("cp"+b.dataset.cp);try{await navigator.clipboard.writeText(t.textContent);b.textContent="Copied"}catch(x){const r=document.createRange();r.selectNodeContents(t);const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent="Selected, press Ctrl+C"}setTimeout(()=>b.textContent="Copy",1500)});
 function showDlg(t,html){$("dlg-t").textContent=t;$("dlg-b").innerHTML=html;$("dlg").showModal()}
 $("dlg-x").onclick=()=>$("dlg").close();
 $("b-lead").onclick=leadPosts;
+
+/* ---------- WhatsApp ----------
+   No API and no WhatsApp login here: the WhatsApp button copies the text and opens WhatsApp with it typed in.
+   You pick the chat or group and press Send. (WhatsApp does not let a link pick a group by itself.) */
+function waOpen(t){t=String(t||"").trim();if(!t)return;try{navigator.clipboard.writeText(t).catch(()=>{})}catch(e){}
+  const u="https://wa.me/?text="+encodeURIComponent(t);
+  if(u.length>12000){showDlg("Too long for one WhatsApp link",'<p>It is copied. Open WhatsApp, pick the chat and press Ctrl+V.</p><pre class="copy">'+esc(t)+'</pre>');return}
+  let w=null;try{w=window.open(u,"_blank")}catch(e){}
+  if(w){try{w.opener=null}catch(e){}return}
+  showDlg("Open WhatsApp",'<p>The text is copied. <a class="btn wa" href="'+esc(u)+'" target="_blank" rel="noopener">Open WhatsApp</a></p><p class="muted">If WhatsApp opens without the text, press Ctrl+V in the chat.</p>')}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-wa]");if(!b)return;e.preventDefault();const el=$(b.dataset.wa);if(!el)return;
+  const t=/^(TEXTAREA|INPUT)$/.test(el.tagName)?el.value:el.textContent;
+  if(el.id==="s-reply"&&/\[[a-z][a-z ]*\]/.test(t)){const h=$("s-holes");if(h&&!b._warned){b._warned=true;h.textContent="There are still blanks in [brackets]. Press WhatsApp again to send anyway.";h.className="warnt";setTimeout(()=>b._warned=false,8000);return}}
+  waOpen(t)});
+
+/* ---------- Check a post ----------
+   Paste a WhatsApp post (the lead's tracking list, a lane post, a DSP update) and the board checks every line against live Nash:
+   the counts per store, drivers that are said to be pending, and stores the post left out. */
+const PC_KINDS=[
+  ["create",/pending\s*trip\s*creation|trips?\s*pending\s*creation|pending\s*creation|not\s*created|trip\s*creation/i,v=>v.s===0,"pending creation","created"],
+  ["driver",/pending\s*driver\s*assignment|driver\s*assignment|no\s*driver|without\s*(a\s*)?driver/i,v=>v.s===1,"without a driver","assigned"],
+  ["checkin",/pending\s*check[\s-]*in|not\s*checked[\s-]*in/i,v=>v.s===2,"not checked in","checked in"],
+  ["dispense",/pending\s*dispense|not\s*dispensed/i,v=>v.s>=1&&v.s<=3,"not dispensed","dispensed"],
+  ["depart",/pending\s*departure|not\s*departed/i,v=>v.s>=1&&v.s<=4,"not departed","departed"]];
+const pcKind=l=>PC_KINDS.find(k=>k[1].test(l))||null;
+const pcAllKind=l=>{const m=/\ball\b.*?\b(created|assigned|checked[\s-]*in|dispensed|departed)\b/i.exec(l);if(!m)return null;const w=m[1].toLowerCase().replace(/[\s-]+/g," ");return PC_KINDS.find(k=>k[4]===w)||null};
+function pcTime(l){const m=/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i.exec(l);if(!m)return null;let h=+m[1]%12;if(/p/i.test(m[3]))h+=12;return h*60+(+m[2]||0)}
+const pcNorm=x=>" "+String(x||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()+" ";
+function pcDsp(l,ds){const L=pcNorm(l);let best=null;ds.forEach(d=>[sn(d),d,codeOf(d)].forEach(n=>{const k=pcNorm(n);if(k.trim().length>1&&L.includes(k)&&(!best||k.length>best[1]))best=[d,k.length]}));return best?best[0]:null}
+function pcWave(m,ws){if(m==null)return null;let best=null;ws.forEach(([t])=>{const d=Math.abs(t-m);if(d<=45&&(!best||d<best[1]))best=[t,d]});return best?best[0]:null}
+function pcParse(text,rows){const ds=[...new Set(rows.map(r=>r.dsp))],cities={};
+  rows.forEach(r=>{const c=String(r.city||"").toLowerCase().trim();if(c.length>2)(cities[c]=cities[c]||new Set()).add(r.store)});
+  const out=[];let sec={k:null,t:null,d:null};
+  String(text||"").replace(/\r/g,"").split("\n").forEach(raw=>{const l=raw.replace(/[*_~`]/g,"").replace(/\s+/g," ").trim();if(!l)return;
+    const k=pcKind(l),tm=pcTime(l),d=pcDsp(l,ds),sm=/^(?:store\s*#?\s*)?(\d{3,5})\b\s*[-–:,|]?\s*(.*)$/i.exec(l);
+    if(!sm){const ak=pcAllKind(l);
+      if(ak&&/\ball\b/i.test(l)){out.push({all:true,k:ak,t:tm!=null?tm:sec.t,d:d||sec.d,line:l});return}
+      const city=Object.keys(cities).find(c=>new RegExp("(^|[^a-z])"+c.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"([^a-z]|$)","i").test(l));
+      if(city&&(k||sec.k)&&!/tracking/i.test(l)){const ce=city.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),n=new RegExp("\\b(\\d{1,2})\\s+(?:trips?\\s+|routes?\\s+|vans?\\s+)?(?:at\\s+|in\\s+)?"+ce,"i").exec(l)||new RegExp(ce+"\\s*\\(?(\\d{1,2})\\)?","i").exec(l)||/\b(\d{1,2})\s+(?:trips?\s+|routes?\s+)?(?:pending|not\s+created|still)/i.exec(l);out.push({stores:[...cities[city]],city,n:n?+n[1]:null,k:k||sec.k,t:tm!=null?tm:sec.t,d:d||sec.d,line:l});return}
+      if(k){sec={k,t:tm!=null?tm:sec.t,d:d||null};return}
+      if(tm!=null)sec.t=tm;if(d)sec.d=d;return}
+    const rest=sm[2]||"",cm=/\((\d{1,3})\)/.exec(rest)||/\b(\d{1,3})\s*(?:trips?|routes?|vans?)\b/i.exec(rest);
+    out.push({store:sm[1],rest,n:cm?+cm[1]:null,k:k||sec.k,t:tm!=null?tm:sec.t,d:d||sec.d,line:l})});
+  return out}
+function pcCheck(text){if(!plan)return{err:"Load the dispense plan first."};
+  const rows=rowsOf(),ws=waves(()=>true),items=pcParse(text,rows).filter(it=>it.k);
+  if(!items.length)return{err:"No store lines found. Paste the post as it is, with its title line (for example *Tracking 12 PM Pending Trip Creation - Arcadia*)."};
+  const secs={},order=[];
+  items.forEach(it=>{const near=pcWave(it.t,ws),key=it.k[0]+"|"+near+"|"+(it.d||"");if(!secs[key]){secs[key]={k:it.k,near,d:it.d,items:[],rows:ws.filter(([t])=>near==null||t===near).flatMap(w=>w[1]).filter(r=>!it.d||r.dsp===it.d)};order.push(key)}secs[key].items.push(it)});
+  const nameMatch=(a,b)=>{const x=pcNorm(a).trim().split(" ").filter(w=>w.length>1),y=pcNorm(b).trim().split(" ").filter(w=>w.length>1);if(!x.length||!y.length)return false;const hit=x.filter(w=>y.some(z=>z===w||(w.length>3&&z.indexOf(w)===0)||(z.length>3&&w.indexOf(z)===0))).length;return hit>=Math.min(2,x.length,y.length)};
+  const where=st=>{const rs=rows.filter(r=>r.store===st);return rs.length?rs.map(r=>hm(r.pt)+" "+sn(r.dsp)).join(", "):""};
+  let bad=0;const out=order.map(key=>{const S=secs[key],K=S.k,test=K[2],lines=[],named=new Set();
+    const countKind=K[0]==="create"||K[0]==="driver";
+    S.items.forEach(it=>{
+      if(it.all){const left=S.rows.filter(r=>!it.d||r.dsp===it.d).map(r=>[r,vansOf(r).filter(test).length]).filter(x=>x[1]);
+        if(left.length){bad++;lines.push(["bad",it.line+": Nash still shows "+left.map(([r,n])=>r.store+" - "+r.city+" ("+n+")").join(", ")])}else lines.push(["ok",it.line+": matches"]);return}
+      const stores=it.stores||[it.store];stores.forEach(st=>named.add(st));
+      const rs=S.rows.filter(r=>stores.indexOf(r.store)>-1),label=(it.store?it.store:"")+(it.city?(it.store?" - ":"")+it.city.replace(/\b\w/g,c=>c.toUpperCase()):(rs[0]?" - "+rs[0].city:""));
+      if(!rs.length){const w=it.store?where(it.store):"";bad++;lines.push(["bad",label+": not in "+(S.near!=null?"the "+hm(S.near)+" window":"the plan")+(S.d?" for "+sn(S.d):"")+" on the board"+(w?" (the board has it at "+w+")":"")]);return}
+      const vs=rs.flatMap(r=>vansOf(r));
+      if(countKind||it.n!=null||!it.rest||/^\(?\d+\)?$/.test(it.rest.trim())||(rs[0]&&pcNorm(it.rest).includes(pcNorm(rs[0].city)))){
+        const m=vs.filter(test).length,done=vs.filter(v=>v.s>=1&&v.s<=6||v.s===9).length,cx=vs.filter(v=>v.s===7).length,rl=vs.filter(v=>v.s===8).length;
+        const extra=(m===0&&done?" ("+done+" "+K[4]+")":"")+(cx?", "+cx+" cancelled":"")+(rl?", "+rl+" released":"");
+        if(it.n==null){if(m){lines.push(["ok",label+": Nash shows "+m+" "+K[3]])}else{bad++;lines.push(["bad",label+": Nash shows none "+K[3]+extra])}}
+        else if(it.n===m)lines.push(["ok",label+": post "+it.n+", Nash "+m+" "+K[3]]);
+        else{bad++;lines.push(["bad",label+": post "+it.n+", Nash "+m+" "+K[3]+extra])}
+        return}
+      const nm=it.rest.replace(/\(.*?\)/g," ").replace(/-?\s*bay\s*#?\s*\S+/ig," ").replace(/\s*-\s*$/,"").trim();
+      const hit=vs.find(v=>nameMatch(nm,v.d));
+      if(!hit){lines.push(["info",label+" - "+nm+": no van with this driver on the board"]);return}
+      if(test(hit))lines.push(["ok",label+" - "+nm+": still "+K[3]+" ("+STAGES[hit.s]+")"]);
+      else{bad++;lines.push(["bad",label+" - "+nm+": already "+STAGES[hit.s]+" in Nash"])}});
+    if(S.near!=null||S.d){S.rows.forEach(r=>{if(named.has(r.store))return;const n=vansOf(r).filter(test).length;if(n&&!S.items.some(it=>it.all)){bad++;lines.push(["bad","Missing from the post: "+r.store+" - "+r.city+" ("+n+" "+K[3]+")"])}})}
+    const TT={create:"Pending trip creation",driver:"Pending driver assignment",checkin:"Pending check-in",dispense:"Pending dispense",depart:"Pending departure"};
+    const title=(S.near!=null?hm(S.near)+" ":"")+TT[K[0]]+(S.d?" - "+sn(S.d):"")+(S.near==null?" (whole day)":"");
+    return{title,lines}});
+  return{bad,out}}
+function pcText(R){const now=ptNow();const head="*Checked against live Nash, "+hm(now.min)+" PT*";
+  if(!R.bad)return head+"\nAll lines match ✅";
+  return head+"\n\n"+R.out.filter(s=>s.lines.some(l=>l[0]==="bad")).map(s=>"*"+s.title+"*\n"+s.lines.filter(l=>l[0]==="bad").map(l=>l[1]).join("\n")).join("\n\n")}
+function openCheck(){
+  showDlg("Check a post against Nash",'<p class="muted">Paste a WhatsApp post here (the lead\'s tracking list, a lane post or a DSP update). The board checks every line against live Nash and lists what is different.</p>'+
+    '<textarea id="pc-in" rows="7" style="width:100%;font:14px/1.4 inherit;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);padding:8px" placeholder="*Tracking 12 PM Pending Trip Creation - Arcadia*&#10;1914 - Highland (2)&#10;5930 - Anaheim (2)"></textarea>'+
+    '<p><button class="btn pri" id="pc-go">Check</button></p><div class="pc" id="pc-out"></div>');
+  const ta=$("pc-in"),go=()=>{const o=$("pc-out"),t=ta.value.trim();if(!t){o.innerHTML="";return}const R=pcCheck(t);
+    if(R.err){o.innerHTML='<p class="warnt">'+esc(R.err)+'</p>';return}
+    const sync=(($("sync-line")||{}).textContent||"").replace(/Update (from Nash|now)/g,"").trim(),stale=/partial|(\d+) min ago/.test(sync)&&(!/(\d+) min ago/.test(sync)||+/(\d+) min ago/.exec(sync)[1]>=3);
+    o.innerHTML=(sync?'<p class="'+(stale?"warnt":"muted")+'">'+esc(sync)+(stale?" · press Update from Nash first for a fair check":"")+'</p>':"")+
+      '<p class="pcsum '+(R.bad?"warnt":"")+'">'+(R.bad?R.bad+" difference"+(R.bad>1?"s":"")+" with live Nash":"Every line matches live Nash ✅")+'</p>'+
+      R.out.slice().sort((x,y)=>y.lines.filter(l=>l[0]==="bad").length-x.lines.filter(l=>l[0]==="bad").length).map(sc=>{const li=([c,t])=>'<li class="'+c+'">'+(c==="ok"?"✓ ":c==="bad"?"✗ ":"")+esc(t)+'</li>',bd=sc.lines.filter(l=>l[0]!=="ok"),ok=sc.lines.filter(l=>l[0]==="ok");
+        return'<h3>'+esc(sc.title)+'</h3>'+(bd.length?'<ul>'+bd.map(li).join("")+'</ul>':"")+(ok.length?(bd.length?'<details><summary class="muted">'+ok.length+' line'+(ok.length>1?"s":"")+' match</summary><ul>'+ok.map(li).join("")+'</ul></details>':'<ul>'+ok.map(li).join("")+'</ul>'):"")}).join("")+
+      '<pre class="copy" id="pc-reply" hidden>'+esc(pcText(R))+'</pre><p><button class="btn" id="pc-cp">Copy the differences</button> <button class="btn wa" data-wa="pc-reply">Send on WhatsApp</button></p>';
+    $("pc-cp").onclick=()=>copyText($("pc-reply").textContent,$("pc-cp"))};
+  $("pc-go").onclick=go;let tm=null;ta.addEventListener("input",()=>{clearTimeout(tm);tm=setTimeout(go,400)});ta.focus()}
+$("b-check").onclick=openCheck;
 
 /* ---------- Day review ----------
    After the shift (7 PM Pacific) the board reviews the day by itself, once, and anyone can open it from More, Day review.
@@ -751,12 +849,13 @@ function showReview(){const V=REVIEW;if(!V){showDlg("Day review",'<p class="mute
   h+='<h3>Routes still open in Nash ('+R.open.length+')</h3>'+list(R.open,25);
   h+='<h3>Vans with a step but no driver name ('+R.noDriver.length+')</h3>'+list(R.noDriver,25);
   h+='<h3>Other</h3><ul><li>'+R.noDetail.length+' departed or completed vans without returns read from Nash</li><li>'+R.moved+' trips created at a different pickup time than planned</li><li>'+R.extra+' extra (unplanned) trips</li><li>'+R.dup+' drivers on two routes</li></ul>';
-  h+='<p><button class="btn" id="rv-again">Review again</button> <button class="btn" id="rv-copy">Copy summary</button></p></div>';
+  h+='<p><button class="btn" id="rv-again">Review again</button> <button class="btn" id="rv-copy">Copy summary</button> <button class="btn wa" id="rv-wa">WhatsApp</button></p></div>';
   showDlg("Day review",h);
   if($("rv-rel"))$("rv-rel").onclick=async()=>{$("rv-rel").disabled=true;const n=await markReleased(due);notify(n+" trips marked Released");REVIEW=null;showReview()};
   if($("rv-hand"))$("rv-hand").onclick=async()=>{$("rv-hand").disabled=true;const n=await fixHand(R.hand);notify(n+" vans set to Nash's status");REVIEW=null;showReview()};
   $("rv-again").onclick=()=>{REVIEW=null;showReview()};
-  $("rv-copy").onclick=async()=>{const t="*Day review "+V.day+"*\nAuto-fetch: "+F.reads+" reads, "+F.failed+" failed, "+F.partial+" partial, "+F.gaps.length+" gaps\nNever created: "+R.notCreated.length+"\nStill open in Nash: "+R.open.length+"\nHand-set not confirmed: "+R.hand.length+"\nNo driver name: "+R.noDriver.length;try{await navigator.clipboard.writeText(t);$("rv-copy").textContent="Copied"}catch(e){}}}
+  const rvText=()=>"*Day review "+V.day+"*\nAuto-fetch: "+F.reads+" reads, "+F.failed+" failed, "+F.partial+" partial, "+F.gaps.length+" gaps\nNever created: "+R.notCreated.length+"\nStill open in Nash: "+R.open.length+"\nHand-set not confirmed: "+R.hand.length+"\nNo driver name: "+R.noDriver.length;$("rv-wa").onclick=()=>waOpen(rvText());
+  $("rv-copy").onclick=async()=>{const t=rvText();try{await navigator.clipboard.writeText(t);$("rv-copy").textContent="Copied"}catch(e){}}}
 $("b-review").onclick=()=>{document.querySelector("details.more").open=false;showReview()};window.__runReview=runReview;window.__fixHand=fixHand;
 /* after hours: the first board open at or after 7 PM Pacific runs the review once for everyone */
 setInterval(async()=>{try{if(!db||!plan||!writable||!isToday()||ptNow().min<1140)return;const day=$("day").value;if(REVIEW&&REVIEW.day===day)return;const d=await db.doc("days/"+day+"/meta/review").get();if(d.exists){if(!REVIEW)await runReview(false);return}await runReview(true)}catch(e){}},60000);
@@ -963,7 +1062,7 @@ function sPaint(){if(!SHITS.length){$("s-out").innerHTML='<div class="scard"><b>
   const who=r.says==="manager"?'<span class="stag m">manager rule</span>':r.says==="lead"?'<span class="stag l">lead practice</span>':"";
   $("s-out").innerHTML='<div class="scard best"><h3>'+esc(r.sit)+'</h3>'+who+(r.con?'<span class="stag c">wording varies</span>':'')+
    '<textarea id="s-reply" rows="'+Math.min(12,Math.max(4,reply.split("\n").length+1))+'" aria-label="Reply to send">'+esc(reply)+'</textarea>'+
-   '<div class="srow"><button class="btn pri" id="s-copy">Copy reply</button><span id="s-holes" class="'+(uniq.length?'warnt':'muted')+'">'+(uniq.length?"Fill in first: "+esc(uniq.join(" ")):"Ready to send")+'</span></div>'+
+   '<div class="srow"><button class="btn pri" id="s-copy">Copy reply</button> <button class="btn wa" data-wa="s-reply">WhatsApp</button><span id="s-holes" class="'+(uniq.length?'warnt':'muted')+'">'+(uniq.length?"Fill in first: "+esc(uniq.join(" ")):"Ready to send")+'</span></div>'+
    (vars.length?'<p class="slbl">Not quite? Other ways to say it</p>'+vars.map((v,i)=>'<button class="svar" data-var="'+i+'">'+esc(v.when)+'</button>').join(""):"")+
    (r.chk?'<p class="slbl">Check first</p><ol class="sol">'+r.chk.split("\n").filter(Boolean).map(c=>'<li>'+esc(c.replace(/^\d+\.\s*/,""))+'</li>').join("")+'</ol>':"")+
    (r.esc?'<p class="slbl">Escalate</p><p class="sp">'+esc(r.esc)+'</p>':"")+
@@ -1225,7 +1324,7 @@ function copyList(t,d,btn){const qq=$("q").value.trim();
     ["Pending check-in",v=>v.s===2,()=>per("Tracking "+wn+" Pending Check-in - {d}","*{d}* - All "+wn+" drivers checked in ✅",rs=>vanLines(rs,v=>v.s===2,(r,v)=>drv(r,v)+(v.n?" ("+v.n+")":"")))],
     ["Pending dispense",v=>v.s>=1&&v.s<=3,()=>per("Tracking "+wn+" Pending Dispense - {d}","*{d}* - All "+wn+" drivers dispensed ✅",rs=>vanLines(rs,v=>v.s>=1&&v.s<=3,(r,v)=>drv(r,v)+(v.b?" - Bay #"+String(v.b).replace(/^\s*bay\s*#?\s*/i,""):"")))],
     ["Pending departure",v=>v.s>=1&&v.s<=4,()=>per("Tracking "+wn+" Pending Departure - {d}","*{d}* - All "+wn+" drivers departed ✅",rs=>vanLines(rs,v=>v.s>=1&&v.s<=4,(r,v)=>drv(r,v)+" ("+STAGES[v.s]+")"))]];
-  showDlg("Copy list · "+(d?sn(d)+" · ":"")+(/PT/.test(wnm)?wnm:wnm+" PT"),'<p class="muted">Pick what to copy. It goes to your clipboard ready for WhatsApp or your notes.</p><div class="cplopts">'+opts.map((o,i)=>'<button class="btn'+(i?"":" pri")+'" data-cpo="'+i+'">'+esc(o[0])+' <b>'+vans(o[1])+'</b></button>').join("")+'</div><p class="muted" id="cpl-st">Showing all vans. Press a button to copy that list.</p><pre class="copy" id="cpl-pre"></pre>');
+  showDlg("Copy list · "+(d?sn(d)+" · ":"")+(/PT/.test(wnm)?wnm:wnm+" PT"),'<p class="muted">Pick what to copy. It goes to your clipboard ready for WhatsApp or your notes.</p><div class="cplopts">'+opts.map((o,i)=>'<button class="btn'+(i?"":" pri")+'" data-cpo="'+i+'">'+esc(o[0])+' <b>'+vans(o[1])+'</b></button>').join("")+'</div><p class="muted" id="cpl-st">Showing all vans. Press a button to copy that list.</p><p><button class="btn wa" data-wa="cpl-pre">Send this list on WhatsApp</button></p><pre class="copy" id="cpl-pre"></pre>');
   const pre=$("cpl-pre"),show=(i,b)=>{const t=opts[i][2]();pre.textContent=t;$("dlg-b").querySelectorAll("[data-cpo]").forEach(x=>x.classList.toggle("pri",x===b));copyText(t,null).then(()=>{const s=$("cpl-st");if(s)s.textContent="Copied: "+opts[i][0]+". Paste it with Ctrl+V."})};
   $("dlg-b").querySelectorAll("[data-cpo]").forEach(b=>b.onclick=()=>show(+b.dataset.cpo,b));pre.textContent=opts[0][2]()}
 async function copyText(t,btn){try{await navigator.clipboard.writeText(t);if(btn){const o=btn.textContent;btn.textContent="Copied";setTimeout(()=>btn.textContent=o,1500)}}catch(e){showDlg("Copy this",'<pre class="copy">'+esc(t)+'</pre><p class="muted">Select it and press Ctrl+C.</p>')}}
@@ -1354,7 +1453,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1207.2035",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1207.2110",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
