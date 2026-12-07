@@ -1135,11 +1135,13 @@ function setAuto(min){try{min?localStorage.setItem("fx-auto",String(min)):localS
   autoLast=null;autoOther=null;window.postMessage({fxFetch:"auto",on:!!min,minutes:min||1},location.origin);drawAutoSt()}
 async function autoTick(){const m=autoMin();
   if(!m||!extVer()||verLess(extVer(),"1.1.0")||!db||!writable||!plan||!isToday())return false;
+  /* overnight there is nothing to read: no reads from 11 PM to 5 AM Pacific (saves Nash refreshes and database writes all night) */
+  {const t=ptNow().min;if((t>=1380||t<300)&&!window.__fxNoPause){autoLast={at:Date.now(),pt:t,ok:true,msg:"paused overnight (11 PM to 5 AM PT)"};drawAutoSt();return false}}
   try{const f=await db.doc("days/"+$("day").value+"/meta/fetcher").get(),d=f.exists?f.data():null;
     if(d&&d.dev!==DEV&&Date.now()-Date.parse(d.at)<150000){autoOther=d.by||"another agent";drawAutoSt();return false}}catch(e){}
   autoOther=null;return true}
 async function autoApply(r){autoLast={at:Date.now(),pt:ptNow().min,ok:!!(r&&r.ok),msg:(r&&r.msg)||""};
-  if(!r||!r.ok||!r.text){logRead({ok:0,m:String((r&&r.msg)||"no answer").slice(0,140)});drawAutoSt();return}
+  if(!r||!r.ok||!r.text){if(!/No route rows/i.test((r&&r.msg)||""))logRead({ok:0,m:String((r&&r.msg)||"no answer").slice(0,140)});drawAutoSt();return}
   let data;try{data=JSON.parse(r.text.slice(9))}catch(e){autoLast.ok=false;autoLast.msg="unreadable result";drawAutoSt();return}
   if(data.day!==$("day").value||!plan){autoLast.msg="skipped, the board shows another day";drawAutoSt();return}
   if(bulk){autoLast.msg="skipped, a save was running";drawAutoSt();return}
@@ -1346,7 +1348,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1207.0900",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1207.0950",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
