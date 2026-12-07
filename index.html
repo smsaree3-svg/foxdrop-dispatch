@@ -712,7 +712,8 @@ function readLogs(day){return new Promise(res=>{let done=false;try{const u=db.co
 function reviewDay(logs){const R={};const all=rowsOf();const endAt=t=>t+(+(/\d+/.exec(String(all.find(r=>r.pt===t)&&all.find(r=>r.pt===t).hrs||8))||[8])[0])*60;
   // auto-fetch
   const ok=logs.filter(e=>e.ok),bad=logs.filter(e=>!e.ok&&!/No route rows/i.test(String(e.m||""))&&!(e.t>=1380||e.t<300)),part=ok.filter(e=>!e.c);const gaps=[];
-  if(logs.length){const first=Math.max(360,logs[0].k/60|0);let prev=null;logs.forEach(e=>{const m=e.k/60;if(prev!=null&&m-prev>3&&prev>=360&&prev<1080)gaps.push([Math.round(prev),Math.round(m)]);prev=m});}
+  if(logs.length){const first=Math.max(360,logs[0].k/60|0);let prev=null;logs.forEach(e=>{const m=e.k/60;if(prev!=null&&m-prev>3&&prev>=360&&prev<1080)gaps.push([Math.round(prev),Math.round(m)]);prev=m});
+    if(isToday()){const n=ptNow().min;if(prev!=null&&n-prev>3&&prev>=360&&prev<1080)gaps.push([Math.round(prev),Math.round(Math.min(n,1080)),1])}}
   const why={};bad.forEach(e=>{const k=String(e.m||"").replace(/\d+/g,"#").slice(0,90);why[k]=(why[k]||0)+1});
   R.fetch={reads:ok.length,failed:bad.length,partial:part.length,gaps,why,first:logs.length?logs[0].t:null,last:logs.length?logs[logs.length-1].t:null};
   // the day's end state
@@ -743,7 +744,7 @@ function showReview(){const V=REVIEW;if(!V){showDlg("Day review",'<p class="mute
   const grouped=a=>{const g={};a.forEach(it=>{const k=slotId(it.r);(g[k]=g[k]||{r:it.r,n:0}).n++});return'<ul>'+Object.values(g).sort((x,y)=>x.r.pt-y.r.pt||String(x.r.store).localeCompare(String(y.r.store))).map(x=>'<li>'+esc(x.r.store+" "+x.r.city+" · "+hm(x.r.pt)+" · "+sn(x.r.dsp)+" · "+x.n+" trip"+(x.n>1?"s":""))+'</li>').join("")+'</ul>'};
   let h='<div class="rv"><p class="muted">'+esc(V.day)+' · reviewed '+hm(V.pt)+' PT'+(R.fixedHand?' · '+R.fixedHand+' hand-set steps set back to Nash\'s final status':'')+'</p>';
   h+='<h3>Auto-fetch</h3><p>'+(F.reads?F.reads+' reads'+(F.first!=null?' from '+hm(F.first)+' to '+hm(F.last)+' PT':''):'No reads recorded for this day (the log starts with board build 1207.0900).')+(F.partial?' · '+F.partial+' partial':'')+(F.failed?' · <span class="bad">'+F.failed+' failed</span>':'')+'</p>'+
-    (F.gaps.length?'<p class="bad">Gaps over 3 minutes during the shift: '+F.gaps.map(g=>hm(g[0])+' to '+hm(g[1])).join(", ")+'</p>':(F.reads?'<p class="ok">No gaps over 3 minutes.</p>':''))+
+    (F.gaps.length?'<p class="bad">Gaps over 3 minutes during the shift: '+F.gaps.map(g=>hm(g[0])+' to '+(g[2]?'now (still no reads)':hm(g[1]))).join(", ")+'</p>':(F.reads?'<p class="ok">No gaps over 3 minutes.</p>':''))+
     (Object.keys(F.why).length?'<ul>'+Object.keys(F.why).map(k=>'<li>'+F.why[k]+'x '+esc(k)+'</li>').join("")+'</ul>':'');
   h+='<h3>Trips never created ('+R.notCreated.length+')</h3>'+(R.notCreated.length?grouped(R.notCreated):'<p class="ok">None.</p>')+(due.length&&writable?'<p><button class="btn" id="rv-rel">Mark the '+due.length+' past T+4h as Released</button></p>':'');
   h+='<h3>Steps set by hand that Nash never confirmed ('+R.hand.length+')</h3>'+list(R.hand)+(R.hand.length&&writable?'<p><button class="btn" id="rv-hand">Set them to Nash\'s status</button></p>':'');
@@ -1075,7 +1076,7 @@ async function applySheet(sp,day,std){const doc={title:sp.title,file:sp.file,she
 /* ---------- Fetch from Nash (site version, Foxdrop Fetch extension) ----------
    The extension reads the route rows on the agent's own open Nash screen, the same way the Board Sync bookmark does.
    No API and nothing runs by itself: only when someone presses Fetch from Nash. */
-const FX_EXT_VER="1.6.1";
+const FX_EXT_VER="1.6.2";
 function extVer(){return document.documentElement.getAttribute("data-fx-fetch")||""}
 function verLess(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)<(y[i]||0)}return false}
 const IS_EDGE=/Edg\//.test(navigator.userAgent),EXT_PAGE=IS_EDGE?"edge://extensions":"chrome://extensions",BROWSER=IS_EDGE?"Edge":"Chrome";
@@ -1140,8 +1141,10 @@ async function autoTick(){const m=autoMin();
   try{const f=await db.doc("days/"+$("day").value+"/meta/fetcher").get(),d=f.exists?f.data():null;
     if(d&&d.dev!==DEV&&Date.now()-Date.parse(d.at)<150000){autoOther=d.by||"another agent";drawAutoSt();return false}}catch(e){}
   autoOther=null;return true}
+let autoHad=false;
 async function autoApply(r){autoLast={at:Date.now(),pt:ptNow().min,ok:!!(r&&r.ok),msg:(r&&r.msg)||""};
-  if(!r||!r.ok||!r.text){if(!/No route rows/i.test((r&&r.msg)||""))logRead({ok:0,m:String((r&&r.msg)||"no answer").slice(0,140)});drawAutoSt();return}
+  if(r&&r.ok)autoHad=true;
+  if(!r||!r.ok||!r.text){if(autoHad||!/No route rows/i.test((r&&r.msg)||""))logRead({ok:0,m:String((r&&r.msg)||"no answer").slice(0,140)});drawAutoSt();return}
   let data;try{data=JSON.parse(r.text.slice(9))}catch(e){autoLast.ok=false;autoLast.msg="unreadable result";drawAutoSt();return}
   if(data.day!==$("day").value||!plan){autoLast.msg="skipped, the board shows another day";drawAutoSt();return}
   if(bulk){autoLast.msg="skipped, a save was running";drawAutoSt();return}
@@ -1348,7 +1351,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1207.1535",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1207.1655",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
