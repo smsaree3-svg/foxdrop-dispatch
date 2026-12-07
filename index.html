@@ -476,7 +476,9 @@ function match(r){const q=$("q").value.trim().toLowerCase();if(!q)return true;if
 function statusTest(f){f=f||$("show").value;if(f==="open")return x=>![6,7,8].includes(x.s);if(f==="notcreated")return x=>x.s===0;if(f==="s78")return x=>x.s===7||x.s===8;const m=/^s(\d)$/.exec(f);if(m)return x=>x.s===+m[1];return null}
 function showOk(r){const t=statusTest();return !t||vansOf(r).some(t)}
 let DUP={};
-function render(){drawNowSoon();const a=document.activeElement,fk=a&&a.closest&&a.closest("#board")&&a.dataset.id?[a.tagName,a.dataset.id,a.dataset.i,a.dataset.f||"",a.selectionStart]:null;draw();if(fk){const el=[...$("board").querySelectorAll(fk[0].toLowerCase()+"[data-id]")].find(x=>x.dataset.id===fk[1]&&x.dataset.i===fk[2]&&(x.dataset.f||"")===fk[3]);if(el){el.focus({preventScroll:true});if(fk[4]!=null&&el.setSelectionRange)try{el.setSelectionRange(fk[4],fk[4])}catch(e){}}}}
+/* one Nash read changes many slots, and each change used to redraw the whole board (a quarter second each with all DSPs shown) */
+let renderT=null;function renderSoon(){if(renderT)return;renderT=setTimeout(()=>{renderT=null;render()},150)}
+function render(){if(renderT){clearTimeout(renderT);renderT=null}drawNowSoon();const a=document.activeElement,fk=a&&a.closest&&a.closest("#board")&&a.dataset.id?[a.tagName,a.dataset.id,a.dataset.i,a.dataset.f||"",a.selectionStart]:null;draw();if(fk){const el=[...$("board").querySelectorAll(fk[0].toLowerCase()+"[data-id]")].find(x=>x.dataset.id===fk[1]&&x.dataset.i===fk[2]&&(x.dataset.f||"")===fk[3]);if(el){el.focus({preventScroll:true});if(fk[4]!=null&&el.setSelectionRange)try{el.setSelectionRange(fk[4],fk[4])}catch(e){}}}}
 let sumMode=false;
 $("b-sum").onclick=()=>{sumMode=!sumMode;$("b-sum").setAttribute("aria-pressed",sumMode);render()};
 function drawSum(){const list=waves().filter(([t])=>wave==="all"||wave===t).flatMap(w=>w[1]);const now=ptNow().min,today=isToday();
@@ -1006,7 +1008,7 @@ async function applySheet(sp,day,std){const doc={title:sp.title,file:sp.file,she
 /* ---------- Fetch from Nash (site version, Foxdrop Fetch extension) ----------
    The extension reads the route rows on the agent's own open Nash screen, the same way the Board Sync bookmark does.
    No API and nothing runs by itself: only when someone presses Fetch from Nash. */
-const FX_EXT_VER="1.5.1";
+const FX_EXT_VER="1.5.2";
 function extVer(){return document.documentElement.getAttribute("data-fx-fetch")||""}
 function verLess(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)<(y[i]||0)}return false}
 const IS_EDGE=/Edg\//.test(navigator.userAgent),EXT_PAGE=IS_EDGE?"edge://extensions":"chrome://extensions",BROWSER=IS_EDGE?"Edge":"Chrome";
@@ -1087,8 +1089,8 @@ drawFetchLabel();let extSeen=extVer();try{new MutationObserver(()=>{drawFetchLab
 /* ---------- live data ---------- */
 function listen(){unsubs.forEach(u=>u());unsubs=[];slots={};serverSlots={};extras={};cover={};nashMeta=null;const day=$("day").value;
   clearTimeout(timer);timer=setTimeout(()=>note("The shared board can't be reached yet. Marks you make may not reach the others."),10000);
-  unsubs.push(db.collection("days/"+day+"/slots").onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(timer);note("")}const keep={};Object.keys(typing).forEach(k=>{if(slots[k])keep[k]=slots[k]});serverSlots={};s.docs.forEach(d=>serverSlots[d.id]=d.data());slots=Object.assign({},serverSlots);Object.keys(pending).forEach(k=>slots[k]=overlay(k));Object.assign(slots,keep);render()},e=>{clearTimeout(timer);note("The shared board stopped updating ("+e.code+"). Reload to reconnect.")}));
-  unsubs.push(db.collection("days/"+day+"/extras").onSnapshot(s=>{extras={};s.docs.forEach(d=>extras[d.id]=d.data());drawChips();render()},()=>{}));
+  unsubs.push(db.collection("days/"+day+"/slots").onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(timer);note("")}const keep={};Object.keys(typing).forEach(k=>{if(slots[k])keep[k]=slots[k]});serverSlots={};s.docs.forEach(d=>serverSlots[d.id]=d.data());slots=Object.assign({},serverSlots);Object.keys(pending).forEach(k=>slots[k]=overlay(k));Object.assign(slots,keep);renderSoon()},e=>{clearTimeout(timer);note("The shared board stopped updating ("+e.code+"). Reload to reconnect.")}));
+  unsubs.push(db.collection("days/"+day+"/extras").onSnapshot(s=>{extras={};s.docs.forEach(d=>extras[d.id]=d.data());drawChips();renderSoon()},()=>{}));
   dayPlan=null;usePlan();unsubs.push(db.doc("days/"+day+"/meta/plan").onSnapshot(s=>{dayPlan=s.exists?s.data():null;usePlan()},()=>{}));
   unsubs.push(db.doc("days/"+day+"/meta/nash").onSnapshot(s=>{nashMeta=s.exists?s.data():null;drawSync()},()=>{}));
   let firstCover=true;unsubs.push(db.collection("days/"+day+"/cover").onSnapshot(s=>{cover={};s.docs.forEach(d=>{const x=d.data();if(x&&x.dsp&&x.agent)(cover[x.dsp]=cover[x.dsp]||[]).push(x.agent)});
@@ -1272,7 +1274,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1207.0520",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1207.0540",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
