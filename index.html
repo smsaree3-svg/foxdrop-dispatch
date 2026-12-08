@@ -175,6 +175,21 @@ details.more .mlist .btn{text-align:left;width:100%}
 .lacts{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .dsp{margin-top:12px}
 .dsp h3{margin:0 0 6px;font-size:15px;font-weight:600;color:var(--ink2)}
+.vtwrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:10px}
+.vt{width:100%;border-collapse:collapse;font-size:14px;min-width:860px}
+.vt th{position:sticky;top:0;background:var(--card);text-align:left;font-size:12px;font-weight:600;color:var(--ink2);padding:6px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+.vt td{padding:3px 6px;vertical-align:middle}
+.vt tbody.card{background:none;border:0;border-radius:0;padding:0}
+.vt tbody.tcard tr.last td,.vt tbody.tcard td.vst,.vt tbody.tcard td.vby{border-bottom:1px solid var(--line)}
+.vt tbody.tcard.done{opacity:.7}
+.vt td.vst{min-width:150px;max-width:220px;vertical-align:top;padding-top:8px}.vt td.vst b{font-size:16px}.vt td.vst small{display:block;color:var(--ink2);font-size:12px}
+.vt td.vno{color:var(--ink2);font-size:12px;width:24px;text-align:center}
+.vt td.vstep{width:150px}.vt td.vstep .pip{width:100%;min-height:34px;text-align:left}
+.vt input{width:100%;box-sizing:border-box;border:1px solid var(--line);background:transparent;border-radius:6px;padding:5px 7px;font-size:14px;min-height:34px;color:inherit}
+.vt td.vbay{width:70px}.vt td.vstops{width:84px}.vt td.vflag{width:40px}.vt .flag{min-height:34px;width:36px}
+.vt td.vby{font-size:11px;color:var(--ink2);vertical-align:top;padding-top:10px;min-width:120px;max-width:160px}
+.vt tr.vrow.dim td:not(.vst):not(.vby){opacity:.4}
+.vt tr.vinforow td{padding-top:0}.vt tr.vinforow .vinfo{margin:0 0 4px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:10px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .card.done{opacity:.7}
@@ -330,6 +345,7 @@ details.rules ul{margin:6px 0 0;padding-left:20px;max-width:900px}
         <button class="btn" id="b-extra">Add extra trip</button>
         <button class="btn" id="b-plan">Dispense plan</button>
         <button class="btn" id="b-wmt">Walmart cancelled list</button>
+        <button class="btn" id="b-view" title="Show vans as a table or as cards">Van view: table</button>
         <button class="btn" id="b-nashgrp" title="How Open in Nash names and groups the Nash tabs it opens">Nash tabs: group by time</button>
         <button class="btn" id="b-asked">Questions agents asked</button>
         <button class="btn" id="b-team">Team names</button>
@@ -507,7 +523,7 @@ function draw(){trackChanges();if(plan&&sumMode){DUP=dupMap();drawWaves();setHTM
   waves(qq?match:undefined).filter(([t])=>wave==="all"||wave===t).forEach(([t,list])=>{const vis=list.filter(r=>match(r)&&showOk(r));if(!vis.length)return;
     const by={};vis.forEach(r=>(by[r.dsp]=by[r.dsp]||[]).push(r));const c=stats(list),cr=c.slice(1,7).reduce((a,b)=>a+b,0)+c[9],dp=c[4]+c[5]+c[6]+c[9];
     const wnm=waveName(t,list),allDone=list.every(r=>vansOf(r).every(v=>[6,7,8].includes(v.s))),fold=allDone&&!openLane[t],isNow=t===nowWave();parts.push('<section class="lane'+(fold?' folded':'')+'"><h2>'+esc(/PT/.test(wnm)?wnm:wnm+" PT")+(isNow?'<span class="nowtag">'+nowLbl(t)+'</span>':'')+(allDone?' <button class="foldbtn" data-fold="'+t+'">'+(fold?'All done ✓ · show':'Hide')+'</button>':'')+' <small>'+list.reduce((n,r)=>n+r.vans,0)+' vans · '+cr+' created · '+dp+' dispensed · '+(c[5]+c[6]+c[9])+' departed'+(c[9]?' · '+c[9]+' returns open':'')+(c[7]+c[8]?' · '+(c[7]+c[8])+' cancelled/released':'')+'</small>'+dueTags(t,list)+'</h2><div class="lacts"><button class="btn pri" data-posts="'+t+'">Posts</button><button class="btn" data-copyl="'+t+'" title="Copy store, driver, bay, stops and step for every van in this lane">Copy list</button><a class="btn" href="'+esc(nashLane(t,wnm,null))+'" target="_blank" rel="noopener" title="Open Nash Road Runner showing only this dispense time (needs Foxdrop Fetch 1.7.1 on this computer)">Open in Nash</a><button class="btn" data-bulk="'+t+'">Mark all not created as Created</button></div>'+checklist(t,list)+
-    Object.keys(by).sort().map(d=>'<div class="dsp"><h3>'+esc(sn(d))+((cover[d]||[]).length?' · '+esc((cover[d]||[]).map(a=>a===me?"you":a).join(", ")):'')+' <button class="sbtn cpl" data-copyl="'+t+'" data-copyd="'+esc(d)+'" title="Copy store, driver, bay, stops and step for each van">Copy list</button><a class="sbtn cpl" href="'+esc(nashLane(t,wnm,d))+'" target="_blank" rel="noopener" title="Open Nash Road Runner showing only '+esc(sn(d))+' at this dispense time">Open in Nash</a></h3><div class="grid">'+by[d].sort((a,b)=>+a.store-+b.store).map(card).join("")+'</div></div>').join("")+'</section>')});
+    Object.keys(by).sort().map(d=>'<div class="dsp"><h3>'+esc(sn(d))+((cover[d]||[]).length?' · '+esc((cover[d]||[]).map(a=>a===me?"you":a).join(", ")):'')+' <button class="sbtn cpl" data-copyl="'+t+'" data-copyd="'+esc(d)+'" title="Copy store, driver, bay, stops and step for each van">Copy list</button><a class="sbtn cpl" href="'+esc(nashLane(t,wnm,d))+'" target="_blank" rel="noopener" title="Open Nash Road Runner showing only '+esc(sn(d))+' at this dispense time">Open in Nash</a></h3>'+(vanView()==="table"?vanTable(by[d].sort((a,b)=>+a.store-+b.store)):'<div class="grid">'+by[d].sort((a,b)=>+a.store-+b.store).map(card).join("")+'</div>')+'</div>').join("")+'</section>')});
   setHTML($("board"),(parts.length>(qq?1:0)?parts.join(""):(qq?'<p class="empty">No store, city or driver matches "'+esc(qq)+'" in any DSP'+($("show").value!=="all"?' with the Show filter on':'')+'.</p>':'<p class="empty">Nothing matches. Check the DSPs picked or the Show filter.</p>')))}
 /* Nash keeps no filter in its address. With Foxdrop Fetch 1.7.1 on this computer, the #fxlane part makes the Nash tab tick this DSP in
    Nash's Provider filter and hide the other pickup times (only on that tab). Without the extension it simply opens Road Runner. */
@@ -518,11 +534,28 @@ function nashGrp(){let v="time";try{v=localStorage.getItem("fx-nashgrp")||"time"
 function drawNashGrp(){const b=$("b-nashgrp");if(b)b.textContent="Nash tabs: "+NASHGRP.find(x=>x[0]===nashGrp())[1]}
 function nashLane(t,wnm,d){const w=(/PT/.test(wnm)?wnm:wnm+" PT"),g=nashGrp(),spec=d?{t,w,s:sn(d),c:codeOf(d),n:[sn(d),d],d:1,g}:{t,w,s:"All DSPs",g};return"https://portal.usenash.com/roadrunner/workspace#fxlane="+encodeURIComponent(JSON.stringify(spec))}
 function dupOf(r,i){for(const k in DUP){const o=DUP[k].filter(x=>!(x.r===r&&x.i===i));if(o.length<DUP[k].length)return o.map(x=>x.r.store+" "+hm(x.r.pt)).join(", ")}return""}
+/* Table view: one row per van, one block of rows per store. Same inputs and buttons as the cards, so everything else works the same. */
+function vanTable(rs){const head='<thead><tr><th>Store</th><th>Van</th><th>Step</th><th>Driver</th><th>Bay</th><th>Stops</th><th>Note</th><th aria-label="Completion risk">⚑</th><th>Updated</th></tr></thead>';
+  return'<div class="vtwrap"><table class="vt">'+head+rs.map(r=>{const v=vansOf(r),id=slotId(r),lo=localLabel(r.local),n=v.length;
+    const tags=(r.x?'<span class="tag">Extra trip<button data-rmx="'+esc(r.x)+'" aria-label="Remove extra trip" title="Remove extra trip">×</button></span>':'')+(r.vans>3?'<span class="tag" title="Walmart: stores with 3+ vans get at most 3 van arrivals every 30 minutes">Max 3 / 30 min</span>':'');
+    const by=byline(id).replace('<div class="byline">','').replace(/<\/div>$/,'');
+    return'<tbody class="card tcard'+(v.every(x=>[6,7,8].includes(x.s))?' done':'')+'">'+v.map((x,i)=>{const du=x.d?dupOf(r,i):"",info=vinfo(x,r);
+      return'<tr class="vrow'+vanDim(x)+(i===n-1&&!info?' last':'')+'">'+(i===0?'<td class="vst" rowspan="'+(n+v.filter((y,k)=>vinfo(y,r)).length)+'"><b>'+esc(r.store)+'</b> '+esc(r.city)+(r.state?', '+esc(r.state):'')+'<small>'+prog(r)+(r.hrs?' · '+esc(r.hrs)+' h':'')+(lo?' · '+esc(lo):'')+'</small>'+(tags?'<div class="tags">'+tags+'</div>':'')+'</td>':'')+
+        '<td class="vno">'+(i+1)+'</td><td class="vstep">'+pipHtml(r,x,i,id)+'</td>'+
+        '<td><input data-id="'+esc(id)+'" data-i="'+i+'" data-f="d" value="'+esc(x.d)+'" placeholder="Driver" aria-label="Driver"'+(du?' class="dup" title="Also on '+esc(du)+'"':'')+'></td>'+
+        '<td class="vbay"><input data-id="'+esc(id)+'" data-i="'+i+'" data-f="b" value="'+esc(x.b)+'" placeholder="Bay" aria-label="Bay"></td>'+
+        '<td class="vstops"><input class="st" data-id="'+esc(id)+'" data-i="'+i+'" data-f="p" value="'+esc(x.p)+'" placeholder="Stops" aria-label="Stops done, like 46/97"></td>'+
+        '<td><input class="nt" data-id="'+esc(id)+'" data-i="'+i+'" data-f="n" value="'+esc(x.n)+'" placeholder="Note" aria-label="Note"></td>'+
+        '<td class="vflag"><button class="flag" data-id="'+esc(id)+'" data-i="'+i+'" aria-pressed="'+(!!x.f)+'" title="Completion risk" aria-label="Flag completion risk">⚑</button></td>'+
+        (i===0?'<td class="vby" rowspan="'+(n+v.filter((y,k)=>vinfo(y,r)).length)+'">'+by+'</td>':'')+'</tr>'+
+        (info?'<tr class="vrow vinforow'+(i===n-1?' last':'')+'"><td colspan="7">'+info+'</td></tr>':'')}).join("")+'</tbody>'}).join("")+'</table></div>'}
+function vanView(){let v="table";try{v=localStorage.getItem("fx-view")||"table"}catch(e){}return v==="cards"?"cards":"table"}
+function pipHtml(r,x,i,id){return '<button class="pip s'+x.s+(isChg(id,i)?' chg':'')+'" data-id="'+esc(id)+'" data-i="'+i+'" aria-haspopup="menu" title="Van '+(i+1)+': tap for the next step, right-click for any step'+(x.hs!=null&&x.hs===x.s&&x.ns!=null&&x.ns<x.s?'. Set by hand; Nash still shows '+STAGES[x.ns]+'. It stays until Nash catches up.':'')+'">'+(r.vans>1?(i+1)+'. ':'')+STAGES[x.s]+(x.hs!=null&&x.hs===x.s&&x.ns!=null&&x.ns<x.s?' <small class="nashbehind">(Nash: '+STAGES[x.ns]+')</small>':'')+(x.wc&&x.s===7?' <small class="nashbehind" title="Walmart cancelled this store\'s trips for this hour in Nash, so this van is not a missing trip">(Walmart)</small>':'')+(x.mv!=null&&x.s>0?' <small class="nashbehind" title="Created in Nash for a different pickup time than the plan">(Nash '+hm(x.mv)+')</small>':'')+'</button>'}
 function card(r){const v=vansOf(r),id=slotId(r),lo=localLabel(r.local);
   const tags=(r.x?'<span class="tag">Extra trip<button data-rmx="'+esc(r.x)+'" aria-label="Remove extra trip" title="Remove extra trip">×</button></span>':'')+(r.vans>3?'<span class="tag" title="Walmart: stores with 3+ vans get at most 3 van arrivals every 30 minutes">Max 3 vans / 30 min</span>':'');
   return'<div class="card'+(v.every(x=>[6,7,8].includes(x.s))?' done':'')+'"><div class="ch"><b>'+esc(r.store)+'</b><span>'+esc(r.city)+(r.state?', '+esc(r.state):'')+'</span><em>'+prog(r)+(r.hrs?' · '+esc(r.hrs)+' h':'')+(lo?' · '+esc(lo):'')+'</em></div>'+(tags?'<div class="tags">'+tags+'</div>':'')+'<div class="vans">'+v.map((x,i)=>{
     const ek=id+"#"+i,du=x.d?dupOf(r,i):"";
-    const pipB='<button class="pip s'+x.s+(isChg(id,i)?' chg':'')+'" data-id="'+esc(id)+'" data-i="'+i+'" aria-haspopup="menu" title="Van '+(i+1)+': tap for the next step, right-click for any step'+(x.hs!=null&&x.hs===x.s&&x.ns!=null&&x.ns<x.s?'. Set by hand; Nash still shows '+STAGES[x.ns]+'. It stays until Nash catches up.':'')+'">'+(r.vans>1?(i+1)+'. ':'')+STAGES[x.s]+(x.hs!=null&&x.hs===x.s&&x.ns!=null&&x.ns<x.s?' <small class="nashbehind">(Nash: '+STAGES[x.ns]+')</small>':'')+(x.wc&&x.s===7?' <small class="nashbehind" title="Walmart cancelled this store\'s trips for this hour in Nash, so this van is not a missing trip">(Walmart)</small>':'')+(x.mv!=null&&x.s>0?' <small class="nashbehind" title="Created in Nash for a different pickup time than the plan">(Nash '+hm(x.mv)+')</small>':'')+'</button>';
+    const pipB=pipHtml(r,x,i,id);
     const compact=[0,6,7,8].includes(x.s)&&!x.b&&!x.n&&!x.f&&!x.d&&!x.rt&&!x.fa&&!x.rm&&!openEdit[ek];
     if(compact)return'<div class="van compact'+vanDim(x)+'">'+pipB+'<button class="edit" data-edit="'+esc(ek)+'" title="Add driver, bay, stops or a note" aria-label="Add details">✎</button></div>';
     return'<div class="van'+vanDim(x)+'">'+pipB+'<input data-id="'+esc(id)+'" data-i="'+i+'" data-f="d" value="'+esc(x.d)+'" placeholder="Driver" aria-label="Driver"'+(du?' class="dup" title="Also on '+esc(du)+'"':'')+'><input data-id="'+esc(id)+'" data-i="'+i+'" data-f="b" value="'+esc(x.b)+'" placeholder="Bay" aria-label="Bay"><input class="st" data-id="'+esc(id)+'" data-i="'+i+'" data-f="p" value="'+esc(x.p)+'" placeholder="Stops" aria-label="Stops done, like 46/97"><input class="nt" data-id="'+esc(id)+'" data-i="'+i+'" data-f="n" value="'+esc(x.n)+'" placeholder="Note" aria-label="Note"><button class="flag" data-id="'+esc(id)+'" data-i="'+i+'" aria-pressed="'+(!!x.f)+'" title="Completion risk" aria-label="Flag completion risk">⚑</button>'+vinfo(x,r)+'</div>'}).join("")+'</div>'+byline(id)+'</div>'}
@@ -564,6 +597,7 @@ async function setMe(n){const old=me;me=n;try{localStorage.setItem("fx-agent",me
   drawChips();render();drawStart();drawWho();notify(old&&old!==me?"Switched to "+me+". Your DSPs are shown.":"Hi "+me+". Now pick your DSPs for today.")}
 $("b-me").onclick=askName;
 $("b-wmt").onclick=openWmtCancel;
+$("b-view").onclick=()=>{const n=vanView()==="table"?"cards":"table";try{localStorage.setItem("fx-view",n)}catch(e){}$("b-view").textContent="Van view: "+n;render()};$("b-view").textContent="Van view: "+vanView();
 $("b-nashgrp").onclick=()=>{const i=NASHGRP.findIndex(x=>x[0]===nashGrp()),n=NASHGRP[(i+1)%NASHGRP.length][0];try{localStorage.setItem("fx-nashgrp",n)}catch(e){}drawNashGrp();render()};drawNashGrp();
 $("b-team").onclick=()=>{document.querySelector("details.more").open=false;
   if(!canPlan){showDlg("Team names",'<p>'+esc(team.join(", "))+'</p><p class="muted">Only a lead can change this list. Use More, I am a lead.</p>');return}
@@ -1464,7 +1498,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1208.1835",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1208.1900",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
