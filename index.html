@@ -411,7 +411,7 @@ details.rules ul{margin:6px 0 0;padding-left:20px;max-width:900px}
 <li>Missing packages at dispense: wait, then Fail &amp; Depart. Flag routes with no movement for 30+ minutes as completion risk.</li>
 <li>Review returns every 15 minutes, reply to requests within a minute, cover a teammate's DSPs during their break.</li>
 <li>Night shift gives secondary support, then takes full control at 4:45 PM PT. First wrap-up reminder 11:15 PM, wrap up at 11:30 PM.</li>
-<li>DFS or IP is guessed from the time (before 11 AM PT is DFS), as the dispense sheet has no program column.</li>
+<li>DFS or IP comes from the Program column of the dispense sheet. Only if a sheet has no Program column is it guessed from the time (before 11 AM PT is DFS).</li>
 </ul></details>
 <main class="main" id="board"><p class="empty">Loading...</p></main>
 <div class="menu" id="menu" hidden role="menu"></div>
@@ -441,7 +441,9 @@ const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const hm=m=>{const h=Math.floor(m/60)%24,mm=m%60;return (h%12||12)+(mm?":"+String(mm).padStart(2,"0"):"")+" "+(h<12?"AM":"PM")};
 const sn=d=>SHORT[d]||d;
-const prog=r=>PROG_EXC[r.store+"|"+r.pt]||(r.pt>=660?"IP":"DFS");
+let PROG_OF=null,PROG_PLAN=null;
+function progOf(){const rows=plan?plan.rows:[];if(PROG_PLAN===rows&&PROG_OF)return PROG_OF;PROG_PLAN=rows;PROG_OF={};const per={};rows.forEach(x=>{const p=x&&/^(DFS|IP)$/.test(x[8]||"")?x[8]:"";if(!p)return;(per[String(x[0])]=per[String(x[0])]||new Set()).add(p)});Object.keys(per).forEach(s=>{if(per[s].size===1)PROG_OF[s]=[...per[s]][0]});return PROG_OF}
+const prog=r=>r.pg||progOf()[r.store]||PROG_EXC[r.store+"|"+r.pt]||(r.pt>=660?"IP":"DFS");
 const ptNow=()=>{try{const p=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).formatToParts(new Date());const o={};p.forEach(x=>o[x.type]=x.value);return{day:o.year+"-"+o.month+"-"+o.day,min:(+o.hour%24)*60+ +o.minute}}catch(e){const d=new Date();return{day:d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"),min:d.getHours()*60+d.getMinutes()}}};
 const tRel=(t,now)=>{const d=now-t,a=Math.abs(d),h=Math.floor(a/60),m=a%60;return "T"+(d<0?"-":"+")+(h?h+"hr"+(m?" ":""):"")+(m||!h?m+"min":"")};
 let db=null,user=null,uid=null,canPlan=false,writable=true;
@@ -456,7 +458,7 @@ mine=store("fx-dsps")||[];
 const isToday=()=>ptNow().day===$("day").value;
 function note(t){const n=$("note");n.textContent=t||"";n.hidden=!t}
 function slotId(r){return r.x?"x-"+r.x:(r.store+"-"+r.pt+"-"+r.dsp).replace(/[^A-Za-z0-9_.~:@+-]+/g,"_")}
-function rowsOf(){const a=[],seen={};(plan?plan.rows:[]).forEach(x=>{const r={store:String(x[0]),city:x[1],dsp:x[2],state:x[3],pt:+x[4],local:x[5],hrs:x[6],vans:+x[7]};const k=r.store+"|"+r.pt+"|"+r.dsp;if(seen[k]){seen[k].vans+=r.vans;return}seen[k]=r;a.push(r)});
+function rowsOf(){const a=[],seen={};(plan?plan.rows:[]).forEach(x=>{const r={store:String(x[0]),city:x[1],dsp:x[2],state:x[3],pt:+x[4],local:x[5],hrs:x[6],vans:+x[7],pg:/^(DFS|IP)$/.test(x[8]||"")?x[8]:""};const k=r.store+"|"+r.pt+"|"+r.dsp;if(seen[k]){seen[k].vans+=r.vans;return}seen[k]=r;a.push(r)});
   Object.keys(extras).forEach(id=>{const e=extras[id];if(e&&e.store&&e.dsp&&e.pt!=null)a.push({store:String(e.store),city:e.city||"",dsp:e.dsp,state:e.state||"",pt:+e.pt,local:"",hrs:e.hrs||"",vans:Math.max(1,Math.min(20,+e.vans||1)),x:id})});return a}
 function slotVans(doc,n){let v=[];if(doc&&doc.vm&&typeof doc.vm==="object"){for(let i=0;i<n;i++)v.push(doc.vm[i]||doc.vm[String(i)]||{})}else if(doc&&Array.isArray(doc.vans))v=doc.vans.slice(0,n);while(v.length<n)v.push({});return v.map(x=>Object.assign({s:0,d:"",b:"",p:"",n:"",f:0},x))}
 const toMap=v=>{const m={};v.forEach((x,i)=>m[String(i)]=x);return m};
@@ -1206,7 +1208,8 @@ function planFromRows(rows,day){let pt=null,head=null,title="";const out=[];
     const lt=toMin(ltxt);if(t==null&&lt!=null)t=toPT(lt,state,day);if(t==null)continue;
     let local=/local\s*\(/i.test(ltxt)?ltxt:"";if(!local&&lt!=null&&lt!==t){const z=(g(/zone/).match(/[A-Z]{3,4}/)||[])[0]||TZAB[state]||"local";local=Math.floor(lt/60)+":"+String(lt%60).padStart(2,"0")+" local ("+z+")"}
     const hi=head.findIndex(c=>/length|trip|^hrs|hours/.test(c)&&!/creat/.test(c));
-    out.push([st,g(/^city$|store name/)||g(/city/),g(/^dsp/)||"No DSP on sheet",state,t,local,(hi<0?"":cells[hi]||"").replace(/\.0$/,"").replace(/\s*hrs?\.?$/i,""),vans])}
+    const pg=(g(/^program$|^prog\b|^type$/).toUpperCase().match(/\b(DFS|IP)\b/)||[])[1]||"";
+    out.push([st,g(/^city$|store name/)||g(/city/),g(/^dsp/)||"No DSP on sheet",state,t,local,(hi<0?"":cells[hi]||"").replace(/\.0$/,"").replace(/\s*hrs?\.?$/i,""),vans,pg])}
   return{rows:out,title}}
 async function parseSheet(f){if(/\.xls$/i.test(f.name))throw new Error("old .xls files are not supported. Save it as .xlsx and send it again");
   const book=await readBook(f),day=$("day").value;let best=null;
@@ -1515,7 +1518,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1208.2010",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1208.2045",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
