@@ -1230,7 +1230,7 @@ async function applySheet(sp,day,std){const doc={title:sp.title,file:sp.file,she
 /* ---------- Fetch from Nash (site version, Foxdrop Fetch extension) ----------
    The extension reads the route rows on the agent's own open Nash screen, the same way the Board Sync bookmark does.
    No API and nothing runs by itself: only when someone presses Fetch from Nash. */
-const FX_EXT_VER="1.7.6";
+const FX_EXT_VER="1.7.7";
 function extVer(){return document.documentElement.getAttribute("data-fx-fetch")||""}
 function verLess(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)<(y[i]||0)}return false}
 const IS_EDGE=/Edg\//.test(navigator.userAgent),EXT_PAGE=IS_EDGE?"edge://extensions":"chrome://extensions",BROWSER=IS_EDGE?"Edge":"Chrome";
@@ -1315,11 +1315,18 @@ async function logRead(e){try{if(!db||!writable)return;const t=ptNow(),day=$("da
   const ref=db.doc("days/"+day+"/log/h"+String(Math.floor(t.min/60)).padStart(2,"0"));const v=Object.assign({t:t.min},e);
   try{await ref.update({e:{[key]:v}})}catch(x){await ref.set({e:{[key]:v}})}}catch(x){}}
 window.addEventListener("message",async e=>{if(e.source!==window||!e.data)return;
-  if(e.data.fxTick){const go=await autoTick();window.postMessage({fxTickReply:{id:e.data.fxTick.id,go}},location.origin);return}
+  if(e.data.fxTick){const go=await autoTick();window.postMessage({fxTickReply:{id:e.data.fxTick.id,go,build:BOARD_BUILD}},location.origin);return}
   const r=e.data.fxFetchReply;if(r&&r.type==="auto")autoApply(r.r);if(r&&r.type==="auto-set"&&!r.ok&&r.msg){autoLast={at:Date.now(),pt:ptNow().min,ok:false,msg:r.msg};drawAutoSt()}});
 setTimeout(()=>{if(window.FX_HOSTED&&autoMin()&&extVer()&&!verLess(extVer(),"1.1.0"))window.postMessage({fxFetch:"auto",on:true,minutes:autoMin()},location.origin)},1500);
 $("b-autof").onclick=()=>{const d=document.querySelector("details.more");if(d)d.open=false;openNash("",false)};
 drawFetchLabel();let extSeen=extVer();try{new MutationObserver(()=>{drawFetchLabel();try{drawStart()}catch(e){}const v=extVer();if(v&&v!==extSeen){extSeen=v;if(window.FX_HOSTED&&autoMin()&&!verLess(v,"1.1.0"))setTimeout(()=>window.postMessage({fxFetch:"auto",on:true,minutes:autoMin()},location.origin),800)}}).observe(document.documentElement,{attributes:true,attributeFilter:["data-fx-fetch"]})}catch(e){}
+
+/* a board left open across an update reloads itself to the new build, at a quiet moment (no dialog, no typing, no save running) */
+(function(){if(!window.FX_HOSTED)return;let want=null;
+  async function check(){try{const r=await fetch("build.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const b=(await r.text()).trim();if(/^\d{4}\.\d{4}$/.test(b)&&b!==BOARD_BUILD)want=b}catch(e){}}
+  function quiet(){const a=document.activeElement;return!bulk&&!(document.querySelector("dialog[open]"))&&!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))&&!Object.keys(typing||{}).length}
+  function go(){if(!want)return;const k="fx-bup-"+want;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}const u=new URL(location.href);u.searchParams.set("v",want);location.replace(u.toString())}
+  setTimeout(check,20000);setInterval(check,600000);setInterval(()=>{if(want&&quiet())go()},15000)})();
 /* ---------- live data ---------- */
 function listen(){unsubs.forEach(u=>u());unsubs=[];PREVS={};CHG={};slots={};serverSlots={};extras={};cover={};nashMeta=null;const day=$("day").value;
   clearTimeout(timer);timer=setTimeout(()=>note("The shared board can't be reached yet. Marks you make may not reach the others."),10000);
@@ -1508,7 +1515,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1208.1945",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1208.2010",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
