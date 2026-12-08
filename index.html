@@ -330,6 +330,7 @@ details.rules ul{margin:6px 0 0;padding-left:20px;max-width:900px}
         <button class="btn" id="b-extra">Add extra trip</button>
         <button class="btn" id="b-plan">Dispense plan</button>
         <button class="btn" id="b-wmt">Walmart cancelled list</button>
+        <button class="btn" id="b-nashgrp" title="How Open in Nash names and groups the Nash tabs it opens">Nash tabs: group by time</button>
         <button class="btn" id="b-asked">Questions agents asked</button>
         <button class="btn" id="b-team">Team names</button>
         <button class="btn" id="b-snd">Reminder sound: on</button>
@@ -510,7 +511,12 @@ function draw(){trackChanges();if(plan&&sumMode){DUP=dupMap();drawWaves();setHTM
   setHTML($("board"),(parts.length>(qq?1:0)?parts.join(""):(qq?'<p class="empty">No store, city or driver matches "'+esc(qq)+'" in any DSP'+($("show").value!=="all"?' with the Show filter on':'')+'.</p>':'<p class="empty">Nothing matches. Check the DSPs picked or the Show filter.</p>')))}
 /* Nash keeps no filter in its address. With Foxdrop Fetch 1.7.1 on this computer, the #fxlane part makes the Nash tab tick this DSP in
    Nash's Provider filter and hide the other pickup times (only on that tab). Without the extension it simply opens Road Runner. */
-function nashLane(t,wnm,d){const w=(/PT/.test(wnm)?wnm:wnm+" PT"),spec=d?{t,w,s:sn(d),c:codeOf(d),n:[sn(d),d],d:1}:{t,w,s:"All DSPs"};return"https://portal.usenash.com/roadrunner/workspace#fxlane="+encodeURIComponent(JSON.stringify(spec))}
+/* Nash tab groups setting (this computer): "time" puts every Nash tab of one dispense time in a Chrome tab group named after the time,
+   "dsp" groups by DSP, "off" only names the tab. The tab itself is always named DSP and time. */
+const NASHGRP=[["time","group by time"],["dsp","group by DSP"],["off","no groups"]];
+function nashGrp(){let v="time";try{v=localStorage.getItem("fx-nashgrp")||"time"}catch(e){}return NASHGRP.some(x=>x[0]===v)?v:"time"}
+function drawNashGrp(){const b=$("b-nashgrp");if(b)b.textContent="Nash tabs: "+NASHGRP.find(x=>x[0]===nashGrp())[1]}
+function nashLane(t,wnm,d){const w=(/PT/.test(wnm)?wnm:wnm+" PT"),g=nashGrp(),spec=d?{t,w,s:sn(d),c:codeOf(d),n:[sn(d),d],d:1,g}:{t,w,s:"All DSPs",g};return"https://portal.usenash.com/roadrunner/workspace#fxlane="+encodeURIComponent(JSON.stringify(spec))}
 function dupOf(r,i){for(const k in DUP){const o=DUP[k].filter(x=>!(x.r===r&&x.i===i));if(o.length<DUP[k].length)return o.map(x=>x.r.store+" "+hm(x.r.pt)).join(", ")}return""}
 function card(r){const v=vansOf(r),id=slotId(r),lo=localLabel(r.local);
   const tags=(r.x?'<span class="tag">Extra trip<button data-rmx="'+esc(r.x)+'" aria-label="Remove extra trip" title="Remove extra trip">×</button></span>':'')+(r.vans>3?'<span class="tag" title="Walmart: stores with 3+ vans get at most 3 van arrivals every 30 minutes">Max 3 vans / 30 min</span>':'');
@@ -558,6 +564,7 @@ async function setMe(n){const old=me;me=n;try{localStorage.setItem("fx-agent",me
   drawChips();render();drawStart();drawWho();notify(old&&old!==me?"Switched to "+me+". Your DSPs are shown.":"Hi "+me+". Now pick your DSPs for today.")}
 $("b-me").onclick=askName;
 $("b-wmt").onclick=openWmtCancel;
+$("b-nashgrp").onclick=()=>{const i=NASHGRP.findIndex(x=>x[0]===nashGrp()),n=NASHGRP[(i+1)%NASHGRP.length][0];try{localStorage.setItem("fx-nashgrp",n)}catch(e){}drawNashGrp();render()};drawNashGrp();
 $("b-team").onclick=()=>{document.querySelector("details.more").open=false;
   if(!canPlan){showDlg("Team names",'<p>'+esc(team.join(", "))+'</p><p class="muted">Only a lead can change this list. Use More, I am a lead.</p>');return}
   showDlg("Team names",'<p class="muted">One name per line. These are the names agents pick from.</p><textarea id="tm-in" rows="14" style="width:100%;font:16px Barlow,sans-serif;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);padding:8px">'+esc(team.join("\n"))+'</textarea><p><button class="btn pri" id="tm-save">Save names</button> <span class="muted" id="tm-msg"></span></p>');
@@ -1179,7 +1186,7 @@ async function applySheet(sp,day,std){const doc={title:sp.title,file:sp.file,she
 /* ---------- Fetch from Nash (site version, Foxdrop Fetch extension) ----------
    The extension reads the route rows on the agent's own open Nash screen, the same way the Board Sync bookmark does.
    No API and nothing runs by itself: only when someone presses Fetch from Nash. */
-const FX_EXT_VER="1.7.2";
+const FX_EXT_VER="1.7.3";
 function extVer(){return document.documentElement.getAttribute("data-fx-fetch")||""}
 function verLess(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)<(y[i]||0)}return false}
 const IS_EDGE=/Edg\//.test(navigator.userAgent),EXT_PAGE=IS_EDGE?"edge://extensions":"chrome://extensions",BROWSER=IS_EDGE?"Edge":"Chrome";
@@ -1457,7 +1464,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1208.0650",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1208.0725",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
