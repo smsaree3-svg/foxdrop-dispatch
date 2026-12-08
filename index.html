@@ -1121,7 +1121,7 @@ $("b-plan").onclick=()=>{document.querySelector("details.more").open=false;const
   const bk=$("dp-back");if(bk)bk.onclick=async()=>{bk.disabled=true;try{const ref=db.doc("days/"+day+"/meta/plan");if(dayPlan&&dayPlan.prev)await ref.set(Object.assign({},dayPlan.prev,{day,prev:null,restoredBy:me||"",restoredAt:new Date().toISOString()}));else await ref.delete();
       try{await addNote((dayPlan&&dayPlan.prev?"Undid the dispense sheet upload for ":"Went back to the standard plan for ")+day+".")}catch(e){}$("dlg").close();notify(dayPlan&&dayPlan.prev?"The previous sheet is back for "+day+".":"Back on the standard plan for "+day+".")}catch(e){bk.textContent="Could not save ("+(e&&e.code||e)+")"}}};
 function txt(c){if(!c)return"";return String(c.w!=null?c.w:(c.v!=null?c.v:(c.f||"")))}
-function toMin(s){const m=/(\d{1,2}):(\d{2})\s*(AM|PM)/i.exec(s||"");if(!m)return null;return (+m[1]%12+(/p/i.test(m[3])?12:0))*60+ +m[2]}
+function toMin(s){const m=/(\d{1,2})(?::(\d{2}))?\s*(AM|PM)/i.exec(s||"");if(!m)return null;return (+m[1]%12+(/p/i.test(m[3])?12:0))*60+ +(m[2]||0)} // "10 AM" (no minutes) is a time too
 /* Spreadsheet reader with no outside library: .xlsx is a zip of XML files, unpacked with the browser's own DecompressionStream. */
 async function unzipX(buf){const u8=new Uint8Array(buf),dv=new DataView(buf),td=new TextDecoder();let e=-1;for(let i=u8.length-22;i>=Math.max(0,u8.length-65558);i--)if(dv.getUint32(i,true)===0x06054b50){e=i;break}
   if(e<0)throw new Error("this is not an .xlsx file. In Excel or Google Sheets save it as .xlsx (or .csv) and try again");
@@ -1464,7 +1464,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1208.0725",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1208.1715",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
