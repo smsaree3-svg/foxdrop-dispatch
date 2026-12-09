@@ -303,6 +303,7 @@ pre.copy{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);
 details.rules{margin:8px max(4vw,16px) 0;font-size:14px;color:var(--ink2)}
 details.rules summary{cursor:pointer;min-height:32px;color:var(--ink)}
 details.rules ul{margin:6px 0 0;padding-left:20px;max-width:900px}
+.repi{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0}.repi.done{opacity:.7}.repi h3{margin:0 0 4px;font-size:15px}.repi textarea{width:100%;box-sizing:border-box;font:inherit;font-size:14px;margin:6px 0}.rchat{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;color:#fff;background:#25a35a;margin-right:4px}.rchat.internal{background:#5b6ef0}.rchat.both{background:#ef7b2e}.repdone{margin-top:12px}
 .post{margin:12px 0 0}.post h3{margin:0 0 4px;font-size:15px;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .post .btn{min-height:36px;padding:4px 10px;font-size:14px}
 .form{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
@@ -330,6 +331,7 @@ details.rules ul{margin:6px 0 0;padding-left:20px;max-width:900px}
     <div class="hacts">
       <button class="btn pri" id="b-nash" title="Bring the latest from Nash">Update from Nash</button>
       <button class="btn now" id="b-now" title="Everything late or due on your DSPs (key N)">Now<span class="nbadge" id="now-n" hidden></span></button>
+      <button class="btn rep" id="b-rep" title="Incidents the team rules say must be posted now, in the DSP or internal chat, with the message ready">Report<span class="nbadge" id="rep-n" hidden></span></button>
       <button class="btn say" id="b-say" aria-pressed="false" title="Paste a DSP message, get the reply">What do I say?</button>
       <button class="btn" id="b-sum" aria-pressed="false" title="One row per DSP">Summary</button>
       <button class="btn" id="b-lead" title="Missing trips, tracker, release notice, closing notes">Lead posts</button>
@@ -1366,7 +1368,7 @@ function listen(){unsubs.forEach(u=>u());unsubs=[];PREVS={};CHG={};slots={};serv
   unsubs.push(db.doc("days/"+day+"/meta/nash").onSnapshot(s=>{nashMeta=s.exists?s.data():null;drawSync()},()=>{}));
   let firstCover=true;unsubs.push(db.collection("days/"+day+"/cover").onSnapshot(s=>{cover={};s.docs.forEach(d=>{const x=d.data();if(x&&x.dsp&&x.agent)(cover[x.dsp]=cover[x.dsp]||[]).push(x.agent)});
     if(firstCover&&me){firstCover=false;const mineNow=Object.keys(cover).filter(d=>cover[d].includes(me));if(mineNow.length){mine=mineNow;store("fx-dsps",mine)}}
-    drawChips();render();drawStart();drawWho();coverHook(s);if($("dlg").open&&$("dlg").dataset.kind==="assign"&&$("asg-box"))$("asg-box").innerHTML=assignHtml()},()=>{}));coverSeen=null;notes=[];notesFirst=true;drawNotes();notesListen(day)}
+    drawChips();render();drawStart();drawWho();coverHook(s);if($("dlg").open&&$("dlg").dataset.kind==="assign"&&$("asg-box"))$("asg-box").innerHTML=assignHtml()},()=>{}));coverSeen=null;notes=[];notesFirst=true;drawNotes();notesListen(day);repListen(day)}
 $("day").addEventListener("change",()=>{if(db)listen();else{slots={};extras={};render()}});
 let followDay=$("day").value===ptNow().day;
 $("day").addEventListener("change",()=>{followDay=$("day").value===ptNow().day});
@@ -1479,6 +1481,68 @@ function remTick(){const ms=Date.now();rowsOf().forEach(r=>vansOf(r).forEach((v,
   if(ms-due>10*60000)return;if(v.rw?v.rw!==me:!chosen(r))return;notify("Reminder: "+r.store+(r.vans>1?" van "+(i+1):"")+(v.d?" "+v.d:"")+", time to follow up. It is under Now.");beep()}));drawNow()}
 setInterval(remTick,15000);
 
+/* ---------- Report it: what must be posted now, in the DSP's chat or the internal chat, by the team's own rules ----------
+   Each incident has a chat, a ready message and a time it became due. Pressing Reported saves who posted it, for the whole team,
+   so the next dispatcher on that DSP does not post it twice. New ones ring and show a notice. */
+let REPD={},REPSEEN=null,REPON=store("fx-repalert")!==false;
+const repKey=s=>String(s).replace(/[.#$\[\]\/\s]+/g,"_").slice(0,150);
+const isPeak=day=>{const md=+String(day).slice(5,7)*100+ +String(day).slice(8,10);return md>=1111||md<=102};
+function incidents(){const out=[];if(!plan||!isToday())return out;const now=ptNow().min,day=$("day").value,peak=isPeak(day);
+  const dspOk=t=>now>=570||t<=540; /* no DSP messages before 9:30 AM unless the DSP has 8 or 9 AM routes */
+  const add=o=>{o.key=repKey(o.key);if(o.chat!=="internal"&&!dspOk(o.t))return;out.push(o)};
+  const W={};waves().forEach(([,list])=>list.forEach(r=>vansOf(r).forEach((v,i)=>{const w=vanT(r,v),k=w+"|"+r.dsp;(W[k]=W[k]||{t:w,dsp:r.dsp,items:[]}).items.push({r,v,i})})));
+  Object.keys(W).sort((a,b)=>parseInt(a)-parseInt(b)||a.localeCompare(b)).forEach(k=>{const g=W[k],t=g.t,d=sn(g.dsp),wn=hm(t),it=g.items,ln=x=>x.r.store+" - "+(x.v.d||"driver?");
+    const byStore=xs=>{const m={};xs.forEach(x=>{const s=x.r.store+" - "+x.r.city;m[s]=(m[s]||0)+1});return Object.keys(m).sort((a,b)=>parseInt(a)-parseInt(b)).map(s=>[s,m[s]])};
+    const nc=it.filter(x=>x.v.s===0&&!x.v.wc),rel=it.filter(x=>x.v.s===8),s1=it.filter(x=>x.v.s===1),s2=it.filter(x=>x.v.s===2),pd=it.filter(x=>x.v.s>=1&&x.v.s<=3),s4=it.filter(x=>x.v.s===4);
+    const tn=n=>n+" trip"+(n>1?"s":"")+" not created";
+    if(nc.length&&now>=t-5&&now<t+240)add({key:"mtc|"+t+"|"+g.dsp,chat:"internal",t,due:t-5,dsp:d,title:d+" "+wn+": "+tn(nc.length)+" at T-5",why:"Report missing trips at T-5 and follow up with WMT.",
+      msg:"*Missing Trip Creation - "+wn+" Dispense*\n\n*"+g.dsp+" - "+nc.length+" trip"+(nc.length>1?"s":"")+"*\n"+byStore(nc).map(([s,n])=>"Store "+s+" "+tn(n)+" (Hold)").join("\n")});
+    if(nc.length&&now>=t+240)add({key:"rls|"+t+"|"+g.dsp,chat:"dsp",t,due:t+240,dsp:d,title:d+" "+wn+": "+tn(nc.length)+" after 4 hours, release",why:"Trips still not created at T+4h are released. Then mark the vans Released on the board.",
+      msg:"*"+d+" - "+wn+" trips not created after 4 hours*\n\n"+byStore(nc).map(([s,n])=>s+" ("+n+")").join("\n")+"\n\nThese trips were not created within 4 hours of dispense, so the drivers can be released. Please confirm once released. Thank you."});
+    if(rel.length&&now>=t+255)add({key:"wmtrel|"+t+"|"+g.dsp,chat:"internal",t,due:t+255,dsp:d,title:d+" "+wn+": WMT release notice",why:"At T+4h15m tag WMT with each released route on its own line.",
+      msg:"The following routes were never created and drivers have been released by DSPs after standing by for route creation for 4 hours per SLA\n\n*Missing Trip Creation - "+wn+"*\n"+byStore(rel).map(([s,n])=>"Store "+s+" "+tn(n)).join("\n")});
+    if(s1.length&&now>=t+2)add({key:"asg|"+t+"|"+g.dsp,chat:"dsp",t,due:t+2,dsp:d,title:d+" "+wn+": "+s1.length+" created with no driver",why:"Unassigned drivers are advised by T+2.",
+      msg:"*Tracking "+wn+" Pending Driver Assignment - "+d+"*\n\n"+byStore(s1).map(([s,n])=>s+" ("+n+")").join("\n")+"\n\nPlease assign drivers to these routes. Thank you."});
+    const ckAt=peak?t+30:t+5;
+    if(s2.length&&now>=ckAt)add({key:"chk|"+t+"|"+g.dsp,chat:"dsp",t,due:ckAt,dsp:d,title:d+" "+wn+": "+s2.length+" assigned, not checked in",why:peak?"Peak season: check-ins are not flagged within 30 minutes of dispense.":"Everyone checked in by T+5.",
+      msg:"*Tracking "+wn+" Pending Check-in - "+d+"*\n\n"+s2.map(x=>ln(x)+(x.v.n?" ("+x.v.n+")":"")).join("\n")});
+    if(pd.length&&now>=t+15&&now<t+30)add({key:"pd|"+t+"|"+g.dsp,chat:"both",t,due:t+15,dsp:d,title:d+" "+wn+": "+pd.length+" pending dispense at T+15",why:"Pending dispense is posted at T+15 on the DSP and internal chats.",
+      msg:"*Tracking "+wn+" Pending Dispense - "+d+" ("+tRel(t,now)+")*\n\n"+pd.map(x=>ln(x)+(x.v.b?" (Bay "+String(x.v.b).replace(/^bay\s*#?/i,"")+")":"")).join("\n")});
+    if(pd.length&&now>=t+30)add({key:"esc|"+t+"|"+g.dsp,chat:"internal",t,due:t+30,dsp:d,title:d+" "+wn+": "+pd.length+" not dispensed at T+30, escalate to WMT",why:"Created but not dispensed by T+30: escalate to WMT.",
+      msg:"*"+wn+" Routes Pending Dispense - "+d+" ("+tRel(t,now)+")*\n\n"+pd.map(x=>ln(x)+(x.v.b?" - Bay #"+String(x.v.b).replace(/^bay\s*#?/i,""):"")).join("\n")+"\n\nPlease confirm if the above are visible as arrived on GIF."});
+    if(s4.length&&now>=t+30)add({key:"dnd|"+t+"|"+g.dsp+"|"+s4.length,chat:"dsp",t,due:t+30,dsp:d,title:d+" "+wn+": "+s4.length+" dispensed, not departed",why:"Everyone departed by T+60. Missing packages: fail as Package Not Found and depart; over a quarter missing, hold and check with us.",
+      msg:s4.map(x=>{const m=/(\d+)\s*\/\s*(\d+)/.exec(x.v.p||"");return m&&(+m[2]-+m[1])>+m[2]/4?"*"+ln(x)+" ("+m[1]+"/"+m[2]+")*\nThe driver has scanned only "+m[1]+" of "+m[2]+" packages ("+(+m[2]-+m[1])+" missing, over a quarter of the load). Please hold the driver at the store and check with us before departing. TY!":m&&+m[1]<+m[2]?"*"+ln(x)+" ("+m[1]+"/"+m[2]+")*\nThe driver has been scanning for a while. If the missing packages are not provided in the next 5 min, please advise the driver to fail the remaining packages as Package Not Found and depart (not RTS). TY!":"*"+ln(x)+"*\nThe driver has completed scanning. Please advise the driver to mark \"Pickup Complete\" and depart. TY!"}).join("\n\n")})});
+  waves().forEach(([,list])=>list.forEach(r=>vansOf(r).forEach((v,i)=>{const id=slotId(r),d=sn(r.dsp),t=vanT(r,v),who=r.store+(r.vans>1?" van "+(i+1):"")+" · "+(v.d||r.city),base={id,i,t,dsp:d};
+    const idle=idleOf(v);if(idle!=null&&idle>=30&&codeOf(r.dsp)!=="LMS")add(Object.assign({},base,{key:"nm|"+id+"|"+i+"|"+(v.la||0)+"|"+Math.floor((idle-30)/30),chat:"dsp",due:now-(idle-30)%30,title:who+": no movement for "+idle+" min",why:"Flag no movement after 30 minutes; ask again only after 25 to 30 minutes. LMS is not flagged for this (co-mingle clause).",msg:noMoveMsg(r,v,idle)}));
+    if(zeroOf(r,v))add(Object.assign({},base,{key:"zero|"+id+"|"+i,chat:"dsp",due:now,title:who+": departed, 0 deliveries ("+v.p+")",why:"A driver who departed but has not started delivering gets a check-in message.",msg:r.store+" - "+(v.d||"driver?")+" departed but hasn't completed any delivery yet ("+v.p+"). Just checking if everything is alright or if the driver needs any help from our side."}));
+    const k=riskOf(r,v);if(k)add(Object.assign({},base,{key:"risk|"+id+"|"+i,chat:"internal",due:now,title:who+": high risk, "+k.why,why:"High risk routes are flagged for completion risk.",msg:"*Flagging for completion risk:*\n\n"+r.store+" - "+(v.d||r.city)+" - "+v.p+" ("+k.why+(k.pace?", pace "+k.pace:"")+")"}));
+    if(v.d&&![6,7,8].includes(v.s)){const du=dupOf(r,i);if(du)add(Object.assign({},base,{key:"dup|"+nrm(v.d)+"|"+id+"|"+i,chat:"dsp",due:now,title:who+": driver on two routes",why:"No driver on two routes: flag it and ask the DSP to assign someone else.",msg:r.store+" - "+(v.d||"driver?")+" ("+hm(r.pt)+") is also assigned to "+du+". A driver cannot run two routes. Please assign a different driver to one of them. Thank you."}))}})));
+  return out}
+const REPCHAT={dsp:"DSP chat",internal:"Internal chat",both:"DSP and internal chats"};
+let REPCUR=[];
+function repOpen(){REPCUR=incidents();const open=REPCUR.filter(x=>!REPD[x.key]),done=REPCUR.filter(x=>REPD[x.key]);
+  const card=(x,k)=>'<div class="repi'+(REPD[x.key]?' done':'')+'"><h3><span class="rchat '+x.chat+'">'+REPCHAT[x.chat]+'</span> '+esc(x.title)+'</h3><p class="muted">'+esc(x.why)+(REPD[x.key]?' <b>Reported by '+esc(REPD[x.key].by||"someone")+' at '+esc(clockOf(REPD[x.key].at))+' PT.</b>':'')+'</p>'+
+    '<textarea id="rpm'+k+'" rows="'+Math.min(10,Math.max(3,x.msg.split("\n").length+1))+'">'+esc(x.msg)+'</textarea><div class="srow"><button class="btn" data-rcp="'+k+'">Copy</button> <button class="btn wa" data-wa="rpm'+k+'">WhatsApp</button> '+(REPD[x.key]?'<button class="btn" data-rundo="'+k+'">Not reported</button>':'<button class="btn pri" data-rdone2="'+k+'">Reported ✓</button>')+(x.id?' <button class="btn" data-go="'+esc(x.id)+'|'+x.i+'">Go to van</button>':(waves().some(w=>w[0]===x.t)?' <button class="btn" data-np="'+x.t+'">Posts</button>':''))+'</div></div>';
+  const grp=(lab,xs)=>xs.length?'<h3 class="nh">'+lab+' ('+xs.length+')</h3>'+xs.map(x=>card(x,REPCUR.indexOf(x))).join(""):"";
+  showDlg("Report now",'<p class="muted">'+(mine.length?"Your DSPs: "+esc(mine.map(sn).join(", ")):"All DSPs")+' · '+esc(hm(ptNow().min))+' PT. What the team rules say must be posted now, with the message ready. Post it in the chat shown, then press <b>Reported</b> so the team knows. <button class="btn" id="rep-al">Alerts: '+(REPON?"on":"off")+'</button></p>'+
+    (open.length?grp("To post, DSP chats",open.filter(x=>x.chat==="dsp"))+grp("To post, DSP and internal chats",open.filter(x=>x.chat==="both"))+grp("To post, internal chat",open.filter(x=>x.chat==="internal")):'<p class="nok">Nothing to report right now ✓</p>')+
+    (done.length?'<details class="repdone"><summary>Already reported ('+done.length+')</summary>'+done.map(x=>card(x,REPCUR.indexOf(x))).join("")+'</details>':""));
+  $("rep-al").onclick=e=>{REPON=!REPON;store("fx-repalert",REPON);e.target.textContent="Alerts: "+(REPON?"on":"off")}}
+async function repMark(x,on){if(!db||!writable){notify("This view can't save to the shared board.");return}const ref=db.doc("days/"+$("day").value+"/reported/"+x.key);
+  try{if(on){REPD[x.key]={by:me||"",at:new Date().toISOString(),chat:x.chat,title:x.title};await ref.set(REPD[x.key])}else{delete REPD[x.key];await ref.delete()}}catch(e){notify("Could not save: "+String(e&&e.message||e).slice(0,80))}drawRep()}
+$("dlg-b").addEventListener("click",async e=>{const c=e.target.closest("[data-rcp]");if(c){const t=$("rpm"+c.dataset.rcp);try{await navigator.clipboard.writeText(t.value);c.textContent="Copied"}catch(x){t.select();c.textContent="Press Ctrl+C"}setTimeout(()=>c.textContent="Copy",1500);return}
+  const d=e.target.closest("[data-rdone2]");if(d){const x=REPCUR[+d.dataset.rdone2];if(x){await repMark(x,true);repOpen()}return}
+  const u=e.target.closest("[data-rundo]");if(u){const x=REPCUR[+u.dataset.rundo];if(x){await repMark(x,false);repOpen()}return}});
+function drawRep(){const n=REPSEEN?incidents().filter(x=>!REPD[x.key]).length:0;["rep-n"].forEach(i=>{const b=$(i);if(b){b.textContent=n;b.hidden=!n}})}
+function repTick(){if(!plan||!isToday()){drawRep();return}const xs=incidents().filter(x=>!REPD[x.key]);
+  if(REPSEEN===null){REPSEEN={};xs.forEach(x=>REPSEEN[x.key]=1);drawRep();return}
+  const fresh=xs.filter(x=>!REPSEEN[x.key]);fresh.forEach(x=>REPSEEN[x.key]=1);
+  if(fresh.length&&REPON){const x=fresh[0];notify("Report now in the "+REPCHAT[x.chat]+": "+x.title+(fresh.length>1?" (+"+(fresh.length-1)+" more)":"")+". Press Report.");beep()}
+  drawRep();if($("dlg").open&&$("dlg-t").textContent==="Report now"&&fresh.length&&!document.activeElement.closest("#dlg"))repOpen()}
+function repListen(day){REPD={};REPSEEN=null;unsubs.push(db.collection("days/"+day+"/reported").onSnapshot(s=>{REPD={};s.docs.forEach(d=>REPD[d.id]=d.data()||{});drawRep()},()=>{}));setTimeout(repTick,4000)}
+setInterval(repTick,30000);
+$("b-rep").onclick=repOpen;
+
 /* ---------- team notes for the day: one document per agent, so nobody overwrites anyone ---------- */
 let notes=[],notesFirst=true,notesSeen="";
 function notesListen(day){unsubs.push(db.collection("days/"+day+"/notes").onSnapshot(s=>{notes=[];s.docs.forEach(d=>{const x=d.data()||{};(Array.isArray(x.list)?x.list:[]).forEach(e=>notes.push(Object.assign({agent:x.agent||""},e)))});
@@ -1537,7 +1601,7 @@ function waveProgress(list,wn){const MS=["Created","Assigned","Checked-in","Disp
 
 /* ---------- keys: / to search, N for Now ---------- */
 document.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const t=e.target,inField=t&&(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||t.isContentEditable);if(inField||$("dlg").open)return;
-  if(e.key==="/"){e.preventDefault();$("q").focus();$("q").select()}else if(e.key==="n"||e.key==="N"){e.preventDefault();openNow()}});
+  if(e.key==="/"){e.preventDefault();$("q").focus();$("q").select()}else if(e.key==="n"||e.key==="N"){e.preventDefault();openNow()}else if(e.key==="r"||e.key==="R"){e.preventDefault();repOpen()}});
 
 /* ---------- DSP chips fold into one line once picked ---------- */
 var pickOpen=false;
@@ -1549,7 +1613,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1209.1000",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1209.1100",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
