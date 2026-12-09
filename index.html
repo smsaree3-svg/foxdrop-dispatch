@@ -1265,7 +1265,7 @@ async function applySheet(sp,day,std){const doc={title:sp.title,file:sp.file,she
 /* ---------- Fetch from Nash (site version, Foxdrop Fetch extension) ----------
    The extension reads the route rows on the agent's own open Nash screen, the same way the Board Sync bookmark does.
    No API and nothing runs by itself: only when someone presses Fetch from Nash. */
-const FX_EXT_VER="1.8.4";
+const FX_EXT_VER="1.8.5";
 function extVer(){return document.documentElement.getAttribute("data-fx-fetch")||""}
 function verLess(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)<(y[i]||0)}return false}
 const IS_EDGE=/Edg\//.test(navigator.userAgent),EXT_PAGE=IS_EDGE?"edge://extensions":"chrome://extensions",BROWSER=IS_EDGE?"Edge":"Chrome";
@@ -1350,7 +1350,7 @@ async function autoApply(r){autoLast={at:Date.now(),pt:ptNow().min,ok:!!(r&&r.ok
   const pl=planNash(data);pl.quiet=true;pl.auto=true;const m={textContent:""};
   await applyNash(pl,m);
   try{await db.doc("days/"+data.day+"/meta/fetcher").set({dev:DEV,by:me||"",at:new Date().toISOString(),every:autoMin()})}catch(e){}
-  autoLast.msg=data.r.length+(data.total&&data.total>=data.r.length?" of "+data.total:"")+" routes read, "+(pl.changedVans?pl.changedVans+" vans changed":"no changes")+(Array.isArray(data.hp)&&data.hp[0]?". "+(data.hp[1]+1)+" of "+(data.hp[0]+1)+" Nash tabs reading, route details "+data.hp[2]+"% under 10 min old":"")+(Array.isArray(data.hp)&&data.hp[3]?". "+data.hp[3]+" page"+(data.hp[3]>1?"s":"")+" of finished routes skipped (unchanged)":"");drawAutoSt();
+  autoLast.msg=data.r.length+(data.total&&data.total>=data.r.length?" of "+data.total:"")+" routes read, "+(pl.changedVans?pl.changedVans+" vans changed":"no changes")+(Array.isArray(data.hp)&&data.hp[0]?". "+(data.hp[1]+1)+" of "+(data.hp[0]+1)+" Nash tabs reading, route details "+data.hp[2]+"% up to date":"")+(Array.isArray(data.hp)&&data.hp[3]?". "+data.hp[3]+" page"+(data.hp[3]>1?"s":"")+" of finished routes skipped (unchanged)":"");drawAutoSt();
   logRead({ok:1,n:data.r.length,tot:data.total||0,c:data.complete?1:0,ch:pl.changedVans||0,ev:String(data.build||"").replace(/^ext-|-auto$/g,""),hp:Array.isArray(data.hp)?data.hp.join("/"):""})}
 /* one small record per auto read, an hour to a document, so the day can be reviewed afterwards (gaps, failures, partial reads) */
 async function logRead(e){try{if(!db||!writable)return;const t=ptNow(),day=$("day").value;if(day!==t.day)return;const sec=Math.floor(Date.now()/1000)%60,key="s"+(t.min*60+sec);
@@ -1627,7 +1627,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1209.1515",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1209.1530",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
