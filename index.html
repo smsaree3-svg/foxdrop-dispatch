@@ -577,7 +577,9 @@ function card(r){const v=vansOf(r),id=slotId(r),lo=localLabel(r.local);
     if(compact)return'<div class="van compact'+vanDim(x)+'">'+pipB+'<button class="edit" data-edit="'+esc(ek)+'" title="Add driver, bay, stops or a note" aria-label="Add details">✎</button></div>';
     return'<div class="van'+vanDim(x)+'">'+pipB+'<input data-id="'+esc(id)+'" data-i="'+i+'" data-f="d" value="'+esc(x.d)+'" placeholder="Driver" aria-label="Driver"'+(du?' class="dup" title="Also on '+esc(du)+'"':'')+'><input data-id="'+esc(id)+'" data-i="'+i+'" data-f="b" value="'+esc(x.b)+'" placeholder="Bay" aria-label="Bay"><input class="st" data-id="'+esc(id)+'" data-i="'+i+'" data-f="p" value="'+esc(x.p)+'" placeholder="Stops" aria-label="Stops done, like 46/97"><input class="nt" data-id="'+esc(id)+'" data-i="'+i+'" data-f="n" value="'+esc(x.n)+'" placeholder="Note" aria-label="Note"><button class="flag" data-id="'+esc(id)+'" data-i="'+i+'" aria-pressed="'+(!!x.f)+'" title="Completion risk" aria-label="Flag completion risk">⚑</button>'+vinfo(x,r)+'</div>'}).join("")+'</div>'+byline(id)+'</div>'}
 const openEdit={},openLane={};
-function idleOf(v){if(!isToday()||v.la==null||v.s!==5)return null;const ref=v.da!=null?v.da:ptNow().min,g=ref-v.la;return g>=0?g:null}
+/* minutes since the last delivery. When Nash's count for the route has not moved since the details were read, the driver
+   has done nothing since, so the time runs on to now without reading the details again */
+function idleOf(v){if(!isToday()||v.la==null||v.s!==5)return null;const m=/^(\d+)\s*\//.exec(v.p||""),cur=m?+m[1]:null,still=v.dd!=null&&cur!=null&&cur===+v.dd;const ref=still||v.da==null?ptNow().min:v.da,g=ref-v.la;return g>=0?g:null}
 function zeroOf(r,v){if(!isToday()||v.s!==5)return false;const m=/^0\s*\//.exec(v.p||"");return !!m&&(v.da!=null?v.da:ptNow().min)-vanT(r,v)>=90}
 function vinfo(v,r){const bits=[];let remDue=false;if(v.rm){remDue=Date.parse(v.rm)<=Date.now();bits.push((remDue?"Reminder due: ":"Reminder "+clockOf(v.rm)+": ")+(v.rn||"follow up")+(v.rw&&v.rw!==me?" ("+v.rw+")":""))}const k=r?riskOf(r,v):null;if(k)bits.push("HIGH RISK: "+k.why+(k.pace?", pace "+k.pace:""));if(r&&zeroOf(r,v))bits.push("0 delivered");if(v.rt)bits.push(v.rt+" returned");if(v.fa)bits.push(v.fa+" failed");if(v.la!=null)bits.push("last stop "+(v.ls?"#"+v.ls+" ":"")+"at "+hm(v.la));const idle=idleOf(v);if(idle!=null&&idle>=30)bits.push("no movement "+idle+" min");
   return bits.length?'<div class="vinfo'+((idle!=null&&idle>=30)||k||remDue||(r&&zeroOf(r,v))?' late':'')+'" title="From Nash (Foxdrop Stops), read at '+(v.da!=null?hm(v.da):"?")+' PT">'+esc(bits.join(" · "))+'</div>':''}
@@ -957,6 +959,7 @@ function drawSync(){const el=$("sync-line");if(!el)return;if(!nashMeta){el.textC
     if(mineOld){const b=document.createElement("button");b.className="sbtn";b.textContent="Update Foxdrop Fetch";b.onclick=()=>openFetchSetup(true);el.appendChild(b)}}
   drawStart()}
 setInterval(drawSync,60000);
+const LISTP=new WeakSet(); /* vans whose stop count came from this Nash read: the route list is fresher than a detail read */
 function planNash(data){
   const day=$("day").value,complete=!!data.complete;
   const routes=data.r.map(a=>({store:String(a[0]),code:a[1],min:+a[2],status:a[3],done:a[4],stops:a[5],driver:a[6]||"",box:!!a[7],bay:String(a[8]||"").trim(),jid:/^job_[A-Za-z0-9]+$/.test(String(a[9]||""))?String(a[9]):"",s:stageOf(a[3])})).filter(r=>r.min>=0);
@@ -975,12 +978,12 @@ function planNash(data){
   const near=(r,x)=>{let d=((x.min-waveMin(r.pt))+1440)%1440;if(d>720)d-=1440;return d};
   const pairs=[];short.forEach(r=>{const c=codeOf(r.dsp);Object.keys(groups).forEach(k=>{if(k.split("|")[0]!==r.store)return;groups[k].forEach(x=>{const d=near(r,x);if(x.s!==7&&d>=-90&&d<=180)pairs.push({r,x,k,w:(x.code===c?0:10000)+Math.abs(d)})})})});
   pairs.sort((a,b)=>a.w-b.w).forEach(q=>{const t=take[slotId(q.r)]=take[slotId(q.r)]||[];const i=groups[q.k].indexOf(q.x);if(i<0||t.length>=q.r.vans)return;groups[q.k].splice(i,1);t.push(q.x)});
-  const det={},dd=data.d&&Array.isArray(data.d.r)?data.d.r:[];dd.forEach(a=>{const x={store:String(a[0]),code:codeOf(a[1]),driver:a[2]||"",bay:a[3]||"",total:+a[4]||0,done:+a[5]||0,returned:+a[6]||0,failed:+a[7]||0,open:+a[8]||0,last:a[9]==null?null:+a[9],ret:Array.isArray(a[10])?a[10]:[],lastStop:a[11]==null?null:String(a[11]),at:a[12]==null?null:+a[12],used:false};(det[x.store]=det[x.store]||[]).push(x)});
+  const det={},dd=data.d&&Array.isArray(data.d.r)?data.d.r:[];dd.forEach(a=>{const x={store:String(a[0]),code:codeOf(a[1]),driver:a[2]||"",bay:a[3]||"",total:+a[4]||0,done:+a[5]||0,returned:+a[6]||0,failed:+a[7]||0,open:+a[8]||0,last:a[9]==null?null:+a[9],ret:Array.isArray(a[10])?a[10]:[],lastStop:a[11]==null?null:String(a[11]),at:a[12]==null?null:+a[12],ld:a[13]==null?null:+a[13],used:false};(det[x.store]=det[x.store]||[]).push(x)});
   const applyDet=(store,code,v,only)=>{const L=det[store]||[];let x=null;const k=nrm(v.d);if(k)x=L.find(y=>!y.used&&nrm(y.driver)===k);if(!x&&only){const c=L.filter(y=>!y.used&&y.code===code);if(c.length===1)x=c[0]}if(!x)return;x.used=true;
-    if(!v.b&&x.bay)v.b=x.bay.replace(/^#/,"");if(!v.d&&x.driver)v.d=x.driver;if(x.total)v.p=x.done+"/"+x.total;v.rt=x.returned;v.fa=x.failed;v.la=x.last;v.ls=x.lastStop;if(x.ret.length)v.rl=x.ret.slice(0,40);else delete v.rl;v.da=x.at!=null?x.at:(v.da!=null?v.da:data.d.at)};
+    if(!v.b&&x.bay)v.b=x.bay.replace(/^#/,"");if(!v.d&&x.driver)v.d=x.driver;if(x.total&&!LISTP.has(v))v.p=x.done+"/"+x.total;if(x.ld!=null)v.dd=x.ld;else delete v.dd;v.rt=x.returned;v.fa=x.failed;v.la=x.last;v.ls=x.lastStop;if(x.ret.length)v.rl=x.ret.slice(0,40);else delete v.rl;v.da=x.at!=null?x.at:(v.da!=null?v.da:data.d.at)};
   const updates=[];let changedVans=0,kept=0;
   rows.forEach(r=>{const id=slotId(r),old=vansOf(r),srv=serverSlots[id],manualAt=srv&&srv.src!=="nash"&&srv.at?ptMinOf(srv.at):null,newer=(manualAt!=null&&manualAt>data.at)||(srv&&srv.na!=null&&+srv.na>data.at),got=(take[id]||[]).slice().sort((a,b)=>b.s-a.s),nv=old.map(v=>Object.assign({},v)),used=new Array(nv.length).fill(false);
-    const fill=(i,x)=>{used[i]=true;if(nv[i].wc)delete nv[i].wc;if(x.jid&&nv[i].j!==x.jid)nv[i].j=x.jid;const hand=nv[i].hs!=null&&nv[i].hs===nv[i].s;nv[i].ns=x.s;if(waveMin(x.min)!==waveMin(r.pt))nv[i].mv=x.min;else if(nv[i].mv!=null)delete nv[i].mv;if(x.s<nv[i].s&&x.s!==7&&(newer||hand)){kept++}else{nv[i].s=x.s;if(nv[i].hs!=null)nv[i].hs=null}if(x.driver)nv[i].d=x.driver;if(x.bay&&(!nv[i].b||nv[i].bn)){nv[i].b=x.bay;nv[i].bn=1}nv[i].p=x.stops!=null?(x.done||0)+"/"+x.stops:nv[i].p;if(x.box&&!/box truck/i.test(nv[i].n))nv[i].n=(nv[i].n?nv[i].n+" · ":"")+"Box truck group in Nash";const rc=codeOf(r.dsp);if(x.code!==rc&&!/created under/i.test(nv[i].n))nv[i].n=(nv[i].n?nv[i].n+" · ":"")+"Created under "+x.code+" in Nash"};
+    const fill=(i,x)=>{used[i]=true;if(nv[i].wc)delete nv[i].wc;if(x.jid&&nv[i].j!==x.jid)nv[i].j=x.jid;const hand=nv[i].hs!=null&&nv[i].hs===nv[i].s;nv[i].ns=x.s;if(waveMin(x.min)!==waveMin(r.pt))nv[i].mv=x.min;else if(nv[i].mv!=null)delete nv[i].mv;if(x.s<nv[i].s&&x.s!==7&&(newer||hand)){kept++}else{nv[i].s=x.s;if(nv[i].hs!=null)nv[i].hs=null}if(x.driver)nv[i].d=x.driver;if(x.bay&&(!nv[i].b||nv[i].bn)){nv[i].b=x.bay;nv[i].bn=1}if(x.stops!=null){nv[i].p=(x.done||0)+"/"+x.stops;LISTP.add(nv[i])}if(x.box&&!/box truck/i.test(nv[i].n))nv[i].n=(nv[i].n?nv[i].n+" · ":"")+"Box truck group in Nash";const rc=codeOf(r.dsp);if(x.code!==rc&&!/created under/i.test(nv[i].n))nv[i].n=(nv[i].n?nv[i].n+" · ":"")+"Created under "+x.code+" in Nash"};
     const rest=[];got.forEach(x=>{const k=nrm(x.driver);const i=k?nv.findIndex((v,j)=>!used[j]&&nrm(v.d)===k):-1;if(i>=0)fill(i,x);else rest.push(x)});
     rest.forEach(x=>{const i=used.indexOf(false);if(i>=0)fill(i,x)});
     if(complete)nv.forEach((v,i)=>{if(!used[i]&&v.s!==7&&v.s!==8&&!newer&&!(v.hs!=null&&v.hs===v.s)){v.s=0;v.p="";delete v.mv}});
@@ -1262,7 +1265,7 @@ async function applySheet(sp,day,std){const doc={title:sp.title,file:sp.file,she
 /* ---------- Fetch from Nash (site version, Foxdrop Fetch extension) ----------
    The extension reads the route rows on the agent's own open Nash screen, the same way the Board Sync bookmark does.
    No API and nothing runs by itself: only when someone presses Fetch from Nash. */
-const FX_EXT_VER="1.8.2";
+const FX_EXT_VER="1.8.3";
 function extVer(){return document.documentElement.getAttribute("data-fx-fetch")||""}
 function verLess(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)<(y[i]||0)}return false}
 const IS_EDGE=/Edg\//.test(navigator.userAgent),EXT_PAGE=IS_EDGE?"edge://extensions":"chrome://extensions",BROWSER=IS_EDGE?"Edge":"Chrome";
@@ -1347,7 +1350,7 @@ async function autoApply(r){autoLast={at:Date.now(),pt:ptNow().min,ok:!!(r&&r.ok
   const pl=planNash(data);pl.quiet=true;pl.auto=true;const m={textContent:""};
   await applyNash(pl,m);
   try{await db.doc("days/"+data.day+"/meta/fetcher").set({dev:DEV,by:me||"",at:new Date().toISOString(),every:autoMin()})}catch(e){}
-  autoLast.msg=data.r.length+(data.total&&data.total>=data.r.length?" of "+data.total:"")+" routes read, "+(pl.changedVans?pl.changedVans+" vans changed":"no changes")+(Array.isArray(data.hp)&&data.hp[0]?". "+(data.hp[1]+1)+" of "+(data.hp[0]+1)+" Nash tabs reading, route details "+data.hp[2]+"% under 10 min old":"");drawAutoSt();
+  autoLast.msg=data.r.length+(data.total&&data.total>=data.r.length?" of "+data.total:"")+" routes read, "+(pl.changedVans?pl.changedVans+" vans changed":"no changes")+(Array.isArray(data.hp)&&data.hp[0]?". "+(data.hp[1]+1)+" of "+(data.hp[0]+1)+" Nash tabs reading, route details "+data.hp[2]+"% under 10 min old":"")+(Array.isArray(data.hp)&&data.hp[3]?". "+data.hp[3]+" page"+(data.hp[3]>1?"s":"")+" of finished routes skipped (unchanged)":"");drawAutoSt();
   logRead({ok:1,n:data.r.length,tot:data.total||0,c:data.complete?1:0,ch:pl.changedVans||0,ev:String(data.build||"").replace(/^ext-|-auto$/g,""),hp:Array.isArray(data.hp)?data.hp.join("/"):""})}
 /* one small record per auto read, an hour to a document, so the day can be reviewed afterwards (gaps, failures, partial reads) */
 async function logRead(e){try{if(!db||!writable)return;const t=ptNow(),day=$("day").value;if(day!==t.day)return;const sec=Math.floor(Date.now()/1000)%60,key="s"+(t.min*60+sec);
@@ -1624,7 +1627,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1209.1345",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1209.1500",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
