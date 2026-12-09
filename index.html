@@ -735,8 +735,8 @@ function lanePosts(t){const list=(waves().find(w=>w[0]===t)||[0,[]])[1],wn=waveN
   posts.push(["Pending dispense",per("Tracking "+wn+" Pending Dispense - {d}"+tl,"*{d}* - All "+wn+" drivers dispensed ✅",rs=>vanLines(rs,v=>v.s>=1&&v.s<=3,(r,v)=>r.store+" - "+(v.d||"driver?")+(v.b?" (Bay "+v.b.replace(/^bay\s*#?/i,"")+")":"")),[0])]);
   posts.push(["Departed",per("Tracking "+wn+" Pending Departure - {d}","*{d}* - All "+wn+" drivers departed ✅",rs=>vanLines(rs,v=>v.s>=1&&v.s<=4,(r,v)=>r.store+" - "+(v.d||"driver?")+" ("+STAGES[v.s]+")"),[0])]);
   posts.push(["Dispensed, not departed",per("{d} - "+wn+" pickup complete check","*{d}* - All "+wn+" dispensed drivers departed ✅",rs=>vanLines(rs,v=>v.s===4,(r,v)=>dispMsg(r,v)).map(x=>x+"\n"))]);
-  const fl=vanLines(list,v=>(!!v.f&&v.s>=4&&v.s<6)||(idleOf(v)||0)>=30,(r,v)=>{const idle=idleOf(v);return "Hello team,\n"+r.store+" - "+(v.d||"driver?")+" |\nFlagging as there's no movement for more than "+(idle!=null&&idle>=30?idle+" min":"30 min")+" now"+(v.la!=null?", since the last delivery at "+(v.ls?"Stop "+v.ls+" ":"")+hm(v.la)+" PT":"")+", please let us know if assistance is needed.\nThank you"});
-  const zl=list.filter(r=>vansOf(r).some(v=>zeroOf(r,v))).flatMap(r=>vansOf(r).filter(v=>zeroOf(r,v)).map(v=>r.store+" - "+(v.d||"driver?")+" departed but hasn't completed any delivery yet ("+v.p+"). Just checking if everything is alright or if the driver needs any help from our side."));
+  const fl=vanLines(list,v=>(!!v.f&&v.s>=4&&v.s<6)||(idleOf(v)||0)>=30,(r,v)=>{const idle=idleOf(v);return "Hello team,\n"+sn(r.dsp)+" - "+r.store+" - "+(v.d||"driver?")+" |\nFlagging as there's no movement for more than "+(idle!=null&&idle>=30?idle+" min":"30 min")+" now"+(v.la!=null?", since the last delivery at "+(v.ls?"Stop "+v.ls+" ":"")+hm(v.la)+" PT":"")+", please let us know if assistance is needed.\nThank you"});
+  const zl=list.filter(r=>vansOf(r).some(v=>zeroOf(r,v))).flatMap(r=>vansOf(r).filter(v=>zeroOf(r,v)).map(v=>sn(r.dsp)+" - "+r.store+" - "+(v.d||"driver?")+" departed but hasn't completed any delivery yet ("+v.p+"). Just checking if everything is alright or if the driver needs any help from our side."));
   if(zl.length)posts.push(["0 deliveries",zl.join("\n\n")]);
   const rk=[];list.forEach(r=>vansOf(r).forEach(v=>{const k=riskOf(r,v);if(k||v.f)rk.push(r.store+" - "+(v.d||r.city)+(v.p?" - "+v.p:"")+(k?"":" (flagged)"))}));
   if(rk.length)posts.push(["Completion risk","*Flagging for completion risk:*\n\n"+rk.join("\n")]);
@@ -979,7 +979,7 @@ function stampTimes(v,s,was,at){if(s>=3&&s<=5){if(v.ar==null)v.ar=at}else if(s<3
 const dispMin=v=>v&&v.s===4&&v.ds!=null&&isToday()?Math.max(0,ptNow().min-v.ds):null;
 const pickOf=(r,v)=>hm(v&&v.pk!=null?v.pk:vanT(r,v));
 const dispSince=v=>v.ds==null?"":(v.dsx?"since before ":"since ")+hm(v.ds);
-function dispMsg(r,v){const m=/(\d+)\s*\/\s*(\d+)/.exec(v.p||""),mins=dispMin(v),who=r.store+" - "+(v.d||"driver?"),tm="Pickup "+pickOf(r,v)+(v.ds!=null?", dispensing "+dispSince(v)+" PT"+(mins!=null&&!v.dsx?" ("+mins+" min)":""):"")+".";
+function dispMsg(r,v){const m=/(\d+)\s*\/\s*(\d+)/.exec(v.p||""),mins=dispMin(v),who=sn(r.dsp)+" - "+r.store+" - "+(v.d||"driver?"),tm="Pickup "+pickOf(r,v)+(v.ds!=null?", dispensing "+dispSince(v)+" PT"+(mins!=null&&!v.dsx?" ("+mins+" min)":""):"")+".";
   if(m&&(+m[2]-+m[1])>+m[2]/4)return"*"+who+" ("+m[1]+"/"+m[2]+")*\n"+tm+"\nThe driver has scanned only "+m[1]+" of "+m[2]+" packages ("+(+m[2]-+m[1])+" missing, over a quarter of the load). Please hold the driver at the store and check with us before departing. TY!";
   if(m&&+m[1]<+m[2])return"*"+who+" stuck at "+m[1]+"/"+m[2]+(mins!=null&&!v.dsx?" for "+mins+" mins":"")+"*\n"+tm+"\nIf the missing packages are not provided in the next 5 min, please advise the driver to fail the remaining packages as Package Not Found and depart (not RTS). TY!";
   return"*"+who+"*\n"+tm+"\nThe driver has completed scanning. Please advise the driver to mark \"Pickup Complete\" and depart. TY!"}
@@ -1461,7 +1461,7 @@ function copyList(t,d,btn){const qq=$("q").value.trim();
   $("dlg-b").querySelectorAll("[data-cpo]").forEach(b=>b.onclick=()=>show(+b.dataset.cpo,b));pre.value=opts[0][2]();
   $("cpl-copy").onclick=e=>copyText(pre.value,e.currentTarget).then(()=>{const s=$("cpl-st");if(s)s.textContent="Copied. Paste it with Ctrl+V."})}
 async function copyText(t,btn){try{await navigator.clipboard.writeText(t);if(btn){const o=btn.textContent;btn.textContent="Copied";setTimeout(()=>btn.textContent=o,1500)}}catch(e){showDlg("Copy this",'<pre class="copy">'+esc(t)+'</pre><p class="muted">Select it and press Ctrl+C.</p>')}}
-function noMoveMsg(r,v,idle){return "Hello team,\n"+r.store+" - "+(v.d||"driver?")+" |\nFlagging as there's no movement for more than "+(idle!=null&&idle>=30?idle+" min":"30 min")+" now"+(v.la!=null?", since the last delivery at "+(v.ls?"Stop "+v.ls+" ":"")+hm(v.la)+" PT":"")+", please let us know if assistance is needed.\nThank you"}
+function noMoveMsg(r,v,idle){return "Hello team,\n"+sn(r.dsp)+" - "+r.store+" - "+(v.d||"driver?")+" |\nFlagging as there's no movement for more than "+(idle!=null&&idle>=30?idle+" min":"30 min")+" now"+(v.la!=null?", since the last delivery at "+(v.ls?"Stop "+v.ls+" ":"")+hm(v.la)+" PT":"")+", please let us know if assistance is needed.\nThank you"}
 /* Everything that is late or due soon on the DSPs this agent has picked, using the same clock rules as the lane checklist. */
 /* the hour a van is really due: its plan time, or the hour Nash created it for when that differs ("Nash 1:45 PM" on a 12 PM van) */
 function vanT(r,v){return v&&v.mv!=null&&v.s>0?waveMin(v.mv):r.pt}
@@ -1482,7 +1482,7 @@ function attn(){const out=[];if(!plan)return out;const today=isToday(),now=ptNow
     if(today){const dm=dispMin(v);if(dm!=null&&(dm>=30||(v.dsx&&ptNow().min>=vanT(r,v)+30)))add(1,(v.dsx?"Dispensing "+dispSince(v)+" PT (pickup "+pickOf(r,v)+")":"Dispensing for "+dm+" min ("+dispSince(v)+" PT, pickup "+pickOf(r,v)+")")+(v.p?" at "+v.p:""),dispMsg(r,v));
       const idle=idleOf(v);if(idle!=null&&idle>=30)add(1,"No movement for "+idle+" min",noMoveMsg(r,v,idle));
       {const bs=badStops(v);if(bs.length)add(1,"Reason code not accepted: "+bs.map(x=>"#"+x.n+" \""+x.t+"\"").join(", "),badMsg(r,v,bs))}
-      if(zeroOf(r,v))add(1,"Departed with 0 deliveries ("+v.p+")",r.store+" - "+(v.d||"driver?")+" departed but hasn't completed any delivery yet ("+v.p+"). Just checking if everything is alright or if the driver needs any help from our side.");
+      if(zeroOf(r,v))add(1,"Departed with 0 deliveries ("+v.p+")",sn(r.dsp)+" - "+r.store+" - "+(v.d||"driver?")+" departed but hasn't completed any delivery yet ("+v.p+"). Just checking if everything is alright or if the driver needs any help from our side.");
       const k=riskOf(r,v);if(k)add(1,"High risk: "+k.why)}
     if(v.f&&v.s<6&&!(today&&riskOf(r,v)))add(0,"Flagged as a completion risk");
     if(v.d&&![6,7,8].includes(v.s)){const du=dupOf(r,i);if(du)add(1,"Driver is also on "+du)}})));
@@ -1500,7 +1500,7 @@ function reasonOf(why){const s=String(why||"").replace(/^Failed\s*-\s*/i,"").rep
 function reasonBad(txt){if(!txt)return"";const n=nrm(txt);if(OK_N.has(n))return"";if(/^(oodt|out of (drive|delivery) time)$/.test(n))return"OODT is used only when we ask for it";if(n==="other")return"\"Other\" is never accepted";return"not an approved reason code"}
 function badStops(v){return (v.rl||[]).map(([n,why])=>{const t=reasonOf(why),b=reasonBad(t);return b?{n,t,b,fail:/^Failed/.test(why||"")}:null}).filter(Boolean)}
 function badMsg(r,v,L){const parts=L.map(x=>"stop #"+x.n+(x.fail?" failed":" returned")+" as \""+x.t+"\"");
-  return"*"+r.store+" - "+(v.d||"driver?")+"*\n"+parts.join(", ").replace(/^s/,"S")+". "+(L.length>1?"These are not approved reason codes.":"This is not an approved reason code.")+"\nPlease remind the driver to select only the approved reason codes: "+OK_REASONS.join(", ")+" (OODT only when we ask for it). Please never use \"Other\". Thank you."}
+  return"*"+sn(r.dsp)+" - "+r.store+" - "+(v.d||"driver?")+"*\n"+parts.join(", ").replace(/^s/,"S")+". "+(L.length>1?"These are not approved reason codes.":"This is not an approved reason code.")+"\nPlease remind the driver to select only the approved reason codes: "+OK_REASONS.join(", ")+" (OODT only when we ask for it). Please never use \"Other\". Thank you."}
 function returnsPosts(){const ws=waves(),now=ptNow().min,day=$("day").value,d=new Date(day+"T12:00:00");
   const head=(t)=>"*"+t+" - "+d.toLocaleDateString("en-US",{weekday:"short",month:"numeric",day:"numeric"})+(isToday()?" (as of "+hm(now)+" PT)":"")+"*";
   const by={},bad=[],fails={};let tot=0,unread=0,ftot=0,read=0,out=0;
@@ -1584,9 +1584,9 @@ function incidents(){const out=[];if(!plan||!isToday())return out;const now=ptNo
     const idle=idleOf(v);if(idle!=null&&idle>=30&&codeOf(r.dsp)!=="LMS")add(Object.assign({},base,{key:"nm|"+id+"|"+i+"|"+(v.la||0)+"|"+Math.floor((idle-30)/30),chat:"dsp",due:now-(idle-30)%30,title:who+": no movement for "+idle+" min",why:"Flag no movement after 30 minutes; ask again only after 25 to 30 minutes. LMS is not flagged for this (co-mingle clause).",msg:noMoveMsg(r,v,idle)}));
     const dm=dispMin(v);if(v.s===4&&((dm!=null&&dm>=30)||((dm==null||v.dsx)&&now>=t+30))){const bk=dm!=null?Math.floor((dm-30)/15):0;add(Object.assign({},base,{key:"disp|"+id+"|"+i+"|"+(v.ds||0)+"|"+bk,chat:"dsp",due:now,title:who+": dispensing "+(dm!=null&&!v.dsx?dm+" min ("+dispSince(v)+")":v.ds!=null?dispSince(v):"since before "+hm(t+30))+(v.p?", "+v.p:""),why:"Stuck at the store 30 minutes or more: a last 5 minute window, then fail the missing packages as Package Not Found and depart. Over a quarter missing: hold and check with us. Asks again every 15 minutes.",msg:dispMsg(r,v)}))}
     const bs=badStops(v);if(bs.length)add(Object.assign({},base,{key:"rsn|"+id+"|"+i+"|"+bs.map(x=>x.n).join("."),chat:"dsp",due:now,title:who+": reason code not accepted ("+bs.map(x=>"#"+x.n+" "+x.t).join(", ")+")",why:"Only the approved reason codes are accepted: "+OK_REASONS.join(", ")+". OODT only when we ask for it, never \"Other\".",msg:badMsg(r,v,bs)}));
-    if(zeroOf(r,v))add(Object.assign({},base,{key:"zero|"+id+"|"+i,chat:"dsp",due:now,title:who+": departed, 0 deliveries ("+v.p+")",why:"A driver who departed but has not started delivering gets a check-in message.",msg:r.store+" - "+(v.d||"driver?")+" departed but hasn't completed any delivery yet ("+v.p+"). Just checking if everything is alright or if the driver needs any help from our side."}));
+    if(zeroOf(r,v))add(Object.assign({},base,{key:"zero|"+id+"|"+i,chat:"dsp",due:now,title:who+": departed, 0 deliveries ("+v.p+")",why:"A driver who departed but has not started delivering gets a check-in message.",msg:sn(r.dsp)+" - "+r.store+" - "+(v.d||"driver?")+" departed but hasn't completed any delivery yet ("+v.p+"). Just checking if everything is alright or if the driver needs any help from our side."}));
     const k=riskOf(r,v);if(k)(RK[d]=RK[d]||[]).push({id:id+"#"+i,line:r.store+" - "+(v.d||r.city)+" - "+v.p+" ("+k.why+(k.pace?", pace "+k.pace:"")+")"});
-    if(v.d&&![6,7,8].includes(v.s)){const du=dupOf(r,i);if(du)add(Object.assign({},base,{key:"dup|"+nrm(v.d)+"|"+id+"|"+i,chat:"dsp",due:now,title:who+": driver on two routes",why:"No driver on two routes: flag it and ask the DSP to assign someone else.",msg:r.store+" - "+(v.d||"driver?")+" ("+hm(r.pt)+") is also assigned to "+du+". A driver cannot run two routes. Please assign a different driver to one of them. Thank you."}))}})));
+    if(v.d&&![6,7,8].includes(v.s)){const du=dupOf(r,i);if(du)add(Object.assign({},base,{key:"dup|"+nrm(v.d)+"|"+id+"|"+i,chat:"dsp",due:now,title:who+": driver on two routes",why:"No driver on two routes: flag it and ask the DSP to assign someone else.",msg:sn(r.dsp)+" - "+r.store+" - "+(v.d||"driver?")+" ("+hm(r.pt)+") is also assigned to "+du+". A driver cannot run two routes. Please assign a different driver to one of them. Thank you."}))}})));
   /* extra trips: a route Nash created that is not on the dispense sheet (or more vans than the sheet has) is posted as soon as it shows.
      One post per DSP and dispense time with the full current list; another extra on it makes a new post */
   {const XG={};waves().forEach(([t,list])=>list.forEach(r=>{if(!r.x)return;const live=vansOf(r).filter(v=>v.s!==7&&v.s!==8).length;if(!live)return;const k=t+"|"+r.dsp;(XG[k]=XG[k]||{t,dsp:r.dsp,L:[]}).L.push({r,n:live})}));
@@ -1693,7 +1693,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1209.2100",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1209.2130",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
