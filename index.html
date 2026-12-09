@@ -576,7 +576,7 @@ function card(r){const v=vansOf(r),id=slotId(r),lo=localLabel(r.local);
     return'<div class="van'+vanDim(x)+'">'+pipB+'<input data-id="'+esc(id)+'" data-i="'+i+'" data-f="d" value="'+esc(x.d)+'" placeholder="Driver" aria-label="Driver"'+(du?' class="dup" title="Also on '+esc(du)+'"':'')+'><input data-id="'+esc(id)+'" data-i="'+i+'" data-f="b" value="'+esc(x.b)+'" placeholder="Bay" aria-label="Bay"><input class="st" data-id="'+esc(id)+'" data-i="'+i+'" data-f="p" value="'+esc(x.p)+'" placeholder="Stops" aria-label="Stops done, like 46/97"><input class="nt" data-id="'+esc(id)+'" data-i="'+i+'" data-f="n" value="'+esc(x.n)+'" placeholder="Note" aria-label="Note"><button class="flag" data-id="'+esc(id)+'" data-i="'+i+'" aria-pressed="'+(!!x.f)+'" title="Completion risk" aria-label="Flag completion risk">⚑</button>'+vinfo(x,r)+'</div>'}).join("")+'</div>'+byline(id)+'</div>'}
 const openEdit={},openLane={};
 function idleOf(v){if(!isToday()||v.la==null||v.s!==5)return null;const ref=v.da!=null?v.da:ptNow().min,g=ref-v.la;return g>=0?g:null}
-function zeroOf(r,v){if(!isToday()||v.s!==5)return false;const m=/^0\s*\//.exec(v.p||"");return !!m&&(v.da!=null?v.da:ptNow().min)-r.pt>=90}
+function zeroOf(r,v){if(!isToday()||v.s!==5)return false;const m=/^0\s*\//.exec(v.p||"");return !!m&&(v.da!=null?v.da:ptNow().min)-vanT(r,v)>=90}
 function vinfo(v,r){const bits=[];let remDue=false;if(v.rm){remDue=Date.parse(v.rm)<=Date.now();bits.push((remDue?"Reminder due: ":"Reminder "+clockOf(v.rm)+": ")+(v.rn||"follow up")+(v.rw&&v.rw!==me?" ("+v.rw+")":""))}const k=r?riskOf(r,v):null;if(k)bits.push("HIGH RISK: "+k.why+(k.pace?", pace "+k.pace:""));if(r&&zeroOf(r,v))bits.push("0 delivered");if(v.rt)bits.push(v.rt+" returned");if(v.fa)bits.push(v.fa+" failed");if(v.la!=null)bits.push("last stop "+(v.ls?"#"+v.ls+" ":"")+"at "+hm(v.la));const idle=idleOf(v);if(idle!=null&&idle>=30)bits.push("no movement "+idle+" min");
   return bits.length?'<div class="vinfo'+((idle!=null&&idle>=30)||k||remDue||(r&&zeroOf(r,v))?' late':'')+'" title="From Nash (Foxdrop Stops), read at '+(v.da!=null?hm(v.da):"?")+' PT">'+esc(bits.join(" · "))+'</div>':''}
 
@@ -634,10 +634,10 @@ const RISK_ALIAS={480:600,540:600,660:720};
 const RISK_ORDER=[["Global","Global"],["LMS","LMS"],["Speedway","Speedway"],["Arcadia","Arcadia"],["March Y","MYL"],["Brother","Brother"],["LML","LML"],["FFD","FFD"],["LMNW","LM North West"],["ACE","ACE"],["Trax","TRAX"],["SwiftPath","SwiftPath"],["Prime","Prime"],["Skyline","Skyline"]];
 const NOTES_ORDER=[["LMS","LMS"],["Global","Global"],["Arcadia","Arcadia"],["Speedway","Speedway"],["LMNW","LM North West"],["March Y","MYL"],["Brother","Brother"],["LML","LML"],["FFD","FFD"],["ACE","ACE"],["Trax","TRAX"],["SwiftPath","SwiftPath"],["Prime","Prime"],["Skyline","Skyline"]];
 function riskOf(r,v){if(v.s!==5)return null;const m=/(\d+)\s*\/\s*(\d+)/.exec(v.p||"");if(!m)return null;const done=+m[1],tot=+m[2];if(!tot)return null;
-  const w=((Math.ceil(r.pt/60-0.5)*60)+1440)%1440,wk=RISK[w]?w:RISK_ALIAS[w],hrs=parseInt(r.hrs,10),rule=wk&&RISK[wk]&&RISK[wk][hrs];if(!rule)return null;const left=tot-done;
-  if(isToday()&&rule[0]!=="open"&&ptNow().min<r.pt+hrs*30)return null;
+  const st=vanT(r,v),w=((Math.ceil(st/60-0.5)*60)+1440)%1440,wk=RISK[w]?w:RISK_ALIAS[w],hrs=parseInt(r.hrs,10),rule=wk&&RISK[wk]&&RISK[wk][hrs];if(!rule)return null;const left=tot-done;
+  if(isToday()&&rule[0]!=="open"&&ptNow().min<st+hrs*30)return null;
   let hit=false,why="";if(rule[0]==="left"){hit=left>rule[1];why=left+" left (limit "+rule[1]+")"}else if(rule[0]==="pct"){const pc=Math.round(left/tot*100);hit=pc>rule[1];why=pc+"% left (limit "+rule[1]+"%)"}else if(rule[0]==="open"){hit=isToday()&&ptNow().min>rule[1]&&left>0;why="still open after 5 PM"}
-  if(!hit)return null;let pace="";if(isToday()){const hrsOut=((v.da!=null?v.da:ptNow().min)-r.pt)/60;if(hrsOut>0.5)pace=(done/hrsOut).toFixed(1)+"/hr"}return{left,why,pace,done,tot,assumed:wk!==w}}
+  if(!hit)return null;let pace="";if(isToday()){const hrsOut=((v.da!=null?v.da:ptNow().min)-st)/60;if(hrsOut>0.5)pace=(done/hrsOut).toFixed(1)+"/hr"}return{left,why,pace,done,tot,assumed:wk!==w}}
 const riskLine=(r,v,k)=>r.store+" - "+r.city+" ("+(parseInt(r.hrs,10)||"?")+"h), "+(v.d||"driver?")+" "+k.done+"/"+k.tot;
 function riskBlock(ws){const by={};let n=0;ws.forEach(([,list])=>list.forEach(r=>vansOf(r).forEach(v=>{const k=riskOf(r,v);if(!k)return;n++;(by[codeOf(r.dsp)]=by[codeOf(r.dsp)]||[]).push(riskLine(r,v,k))})));
   const seen={},out=[];RISK_ORDER.forEach(([c,l])=>{seen[c]=1;if(!mine.length||mine.some(d=>codeOf(d)===c))out.push("*_"+l+"_*\n"+(by[c]?by[c].join("\n"):"None"))});Object.keys(by).forEach(c=>{if(!seen[c])out.push("*_"+c+"_*\n"+by[c].join("\n"))});
@@ -1549,7 +1549,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1209.0945",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1209.1000",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
