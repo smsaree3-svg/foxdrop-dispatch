@@ -477,15 +477,17 @@ $("dsps").addEventListener("click",async e=>{const b=e.target.closest(".chip");i
   store("fx-dsps-"+me,mine);
   if(db&&writable){const day=$("day").value;for(const [d] of allDsps()){const want=mine.includes(d),has=(cover[d]||[]).includes(me);if(want!==has){try{const ref=db.doc("days/"+day+"/cover/"+akey(d)+"__"+akey(me));want?await ref.set({dsp:d,agent:me,uid:uid||"",at:new Date().toISOString(),by:me}):await ref.delete()}catch(e){}}}}});
 function stats(list){const c=new Array(STAGES.length).fill(0);list.forEach(r=>vansOf(r).forEach(v=>c[v.s]++));return c}
+/* the same counts for the deadlines of hour t: a van Nash created for another hour is due on that hour, not this one */
+function statsAt(t,list){const c=new Array(STAGES.length).fill(0);list.forEach(r=>vansOf(r).forEach(v=>{if(vanT(r,v)===t)c[v.s]++}));return c}
 function waves(filter){const w={};rowsOf().filter(filter||chosen).forEach(r=>(w[r.pt]=w[r.pt]||[]).push(r));return Object.keys(w).map(Number).sort((a,b)=>a-b).map(t=>[t,w[t]])}
 function localLabel(s){const m=/(\d{1,2}):(\d\d)\s*local\s*\((\w+)\)/i.exec(s||"");return m?hm(+m[1]*60+ +m[2])+" "+m[3]:""}
 function waveName(t,list){const ls=[...new Set(list.map(r=>localLabel(r.local)))];return hm(t)+(ls.length===1&&ls[0]?" PT / "+ls[0]:"")}
 function dupMap(){const m={};rowsOf().forEach(r=>vansOf(r).forEach((v,i)=>{const k=(v.d||"").trim().toLowerCase().replace(/\s+/g," ");if(k.length<3||[6,7,8].includes(v.s))return;(m[k]=m[k]||[]).push({r,i,name:v.d.trim()})}));Object.keys(m).forEach(k=>{if(m[k].length<2)delete m[k]});return m}
-function dueTags(t,list){if(!isToday())return"";const now=ptNow().min,c=stats(list),out=[];const nc=c[0];
+function dueTags(t,list){if(!isToday())return"";const now=ptNow().min,c=statsAt(t,list),out=[];const nc=c[0];
   if(nc){if(now>=t+240)out.push('<span class="due late">'+nc+' not created, release now ('+tRel(t,now)+')</span>');else if(now>=t-5)out.push('<span class="due late">'+nc+' not created, report now ('+tRel(t,now)+')</span>');else if(now>=t-120)out.push('<span class="due">'+nc+' not created · '+tRel(t,now)+'</span>')}
   const pd=c[1]+c[2]+c[3];if(pd&&now>=t)out.push('<span class="due'+(now>=t+30?' late':'')+'">'+pd+' not dispensed · '+tRel(t,now)+(now>=t+30?', escalate to WMT':'')+'</span>');
   if(c[4]&&now>=t+30)out.push('<span class="due">'+c[4]+' dispensed, not departed</span>');let hr=0;list.forEach(r=>vansOf(r).forEach(v=>{if(riskOf(r,v))hr++}));if(hr)out.push('<span class="due late">'+hr+' high risk</span>');return out.join(" ")}
-function checklist(t,list){const now=ptNow().min,today=isToday(),c=stats(list);let dupN=0;list.forEach(r=>vansOf(r).forEach((v,i)=>{if(v.d&&dupOf(r,i))dupN++}));
+function checklist(t,list){const now=ptNow().min,today=isToday(),c=statsAt(t,list);let dupN=0;list.forEach(r=>vansOf(r).forEach((v,i)=>{if(v.d&&dupOf(r,i))dupN++}));
   const liveN=c.reduce((a,b)=>a+b,0)-c[7]-c[8];const items=[[t-25,"All trips created",c[0]],[t+2,"Drivers assigned",c[1]],[t+2,"No driver on 2 routes",dupN],[t+5,"All checked in",c[1]+c[2]],[t+15,"Pending dispense posted",c[1]+c[2]+c[3]],[t+60,"All departed",c[1]+c[2]+c[3]+c[4]]];
   return'<div class="ck" title="Melissa\'s checklist for every dispense window">'+items.map(([at,label,n],k)=>{const wait=k>0&&n===0&&c[0]>0&&c[0]===liveN;const cls=wait?"":n===0?(today&&now<at?"":"ok"):(today&&now>=at?"bad":"");return'<span class="'+cls+'">'+hm(at)+' · '+label+(n?' ('+n+' left)':wait?' (waiting on creation)':' ✓')+'</span>'}).join("")+'</div>'}
 const STF=[["all","All",null],["notcreated","Not created",0],["s1","Created",1],["s2","Assigned",2],["s3","Checked in",3],["s4","Dispensed",4],["s5","Departed",5],["s9","Returns",9],["s6","Completed",6],["s78","Cancelled",7]];
@@ -1420,8 +1422,12 @@ function copyList(t,d,btn){const qq=$("q").value.trim();
 async function copyText(t,btn){try{await navigator.clipboard.writeText(t);if(btn){const o=btn.textContent;btn.textContent="Copied";setTimeout(()=>btn.textContent=o,1500)}}catch(e){showDlg("Copy this",'<pre class="copy">'+esc(t)+'</pre><p class="muted">Select it and press Ctrl+C.</p>')}}
 function noMoveMsg(r,v,idle){return "Hello team,\n"+r.store+" - "+(v.d||"driver?")+" |\nFlagging as there's no movement for more than "+(idle!=null&&idle>=30?idle+" min":"30 min")+" now"+(v.la!=null?", since the last delivery at "+(v.ls?"Stop "+v.ls+" ":"")+hm(v.la)+" PT":"")+", please let us know if assistance is needed.\nThank you"}
 /* Everything that is late or due soon on the DSPs this agent has picked, using the same clock rules as the lane checklist. */
+/* the hour a van is really due: its plan time, or the hour Nash created it for when that differs ("Nash 1:45 PM" on a 12 PM van) */
+function vanT(r,v){return v&&v.mv!=null&&v.s>0?waveMin(v.mv):r.pt}
 function attn(){const out=[];if(!plan)return out;const today=isToday(),now=ptNow().min,ms=Date.now();
-  waves().forEach(([t,list])=>{if(!today)return;const c=stats(list),add=(late,txt)=>out.push({late,t,txt});
+  const byT={};waves().forEach(([t,list])=>{byT[t]=byT[t]||new Array(STAGES.length).fill(0)});
+  waves().forEach(([t,list])=>list.forEach(r=>vansOf(r).forEach(v=>{const w=vanT(r,v);(byT[w]=byT[w]||new Array(STAGES.length).fill(0))[v.s]++})));
+  Object.keys(byT).map(Number).sort((a,b)=>a-b).forEach(t=>{if(!today)return;const c=byT[t],add=(late,txt)=>out.push({late,t,txt});
     if(c[0]&&now>=t+240)add(1,c[0]+" not created at "+tRel(t,now)+". Drivers can be released (4 hour SLA): mark them Released and post the WMT release notice.");
     else if(c[0]&&now>=t-5)add(1,c[0]+" not created at "+tRel(t,now)+". Post missing trip creation and follow up with WMT.");
     else if(c[0]&&now>=t-25)add(1,c[0]+" not created. Trips should be created by T-25.");
@@ -1430,7 +1436,7 @@ function attn(){const out=[];if(!plan)return out;const today=isToday(),now=ptNow
     if(c[2]&&now>=t+5)add(1,c[2]+" assigned but not checked in.");
     const pd=c[1]+c[2]+c[3];if(pd&&now>=t+15)add(1,pd+" not dispensed"+(now>=t+30?". Past T+30: escalate to WMT.":". Post the pending dispense list."));
     if(c[4]&&now>=t+30)add(0,c[4]+" dispensed but not departed.")});
-  waves().forEach(([t,list])=>list.forEach(r=>vansOf(r).forEach((v,i)=>{const id=slotId(r),who=r.store+(r.vans>1?" van "+(i+1):"")+" · "+(v.d||r.city)+" · "+hm(r.pt),add=(late,txt,copy)=>out.push({late,id,i,who,txt,copy,t:r.pt});
+  waves().forEach(([t,list])=>list.forEach(r=>vansOf(r).forEach((v,i)=>{const id=slotId(r),vt=vanT(r,v),who=r.store+(r.vans>1?" van "+(i+1):"")+" · "+(v.d||r.city)+" · "+(vt!==r.pt?hm(v.mv)+" in Nash (planned "+hm(r.pt)+")":hm(r.pt)),add=(late,txt,copy)=>out.push({late,id,i,who,txt,copy,t:vt});
     if(v.rm){const due=Date.parse(v.rm);const add0=add;const addR=(l,tx)=>{add0(l,tx);out[out.length-1].rem=1};if(due<=ms)addR(1,"Reminder"+(v.rw&&v.rw!==me?" from "+v.rw:"")+": "+(v.rn||"follow up")+" (due "+clockOf(v.rm)+" PT)");else if(due-ms<=15*60000)addR(0,"Reminder at "+clockOf(v.rm)+" PT: "+(v.rn||"follow up"))}
     if(today){const idle=idleOf(v);if(idle!=null&&idle>=30)add(1,"No movement for "+idle+" min",noMoveMsg(r,v,idle));
       if(zeroOf(r,v))add(1,"Departed with 0 deliveries ("+v.p+")",r.store+" - "+(v.d||"driver?")+" departed but hasn't completed any delivery yet ("+v.p+"). Just checking if everything is alright or if the driver needs any help from our side.");
@@ -1443,7 +1449,7 @@ let ATT=[],NOWSHOW=[],nowT=null;
 function drawNow(){ATT=attn();const n=ATT.filter(x=>x.late).length;["now-n","now-n2"].forEach(i=>{const b=$(i);if(b){b.textContent=n;b.hidden=!n}});document.title=(n?"("+n+") ":"")+BASE_TITLE;drawNotes()}
 function drawNowSoon(){clearTimeout(nowT);nowT=setTimeout(()=>{try{drawNow()}catch(e){}},250)}
 function openNow(){drawNow();NOWSHOW=ATT.slice();const W=NOWSHOW.filter(x=>x.late&&!x.id),L=NOWSHOW.filter(x=>x.late&&x.id),D=NOWSHOW.filter(x=>!x.late);
-  const row=x=>{const k=NOWSHOW.indexOf(x);return'<li class="'+(x.late?'late':'')+'"><div><b>'+esc(x.id?x.who:hm(x.t)+" PT window")+'</b><br>'+esc(x.txt)+'</div><div class="nacts">'+(x.id?'<button class="btn" data-go="'+esc(x.id)+'|'+x.i+'">Go to van</button>':'<button class="btn" data-np="'+x.t+'">Posts</button>')+(x.copy?'<button class="btn" data-ncopy="'+k+'">Copy message</button>':'')+(x.id&&x.rem?'<button class="btn" data-rdone="'+esc(x.id)+'|'+x.i+'">Done</button>':'')+'</div></li>'};
+  const row=x=>{const k=NOWSHOW.indexOf(x);return'<li class="'+(x.late?'late':'')+'"><div><b>'+esc(x.id?x.who:hm(x.t)+" PT window")+'</b><br>'+esc(x.txt)+'</div><div class="nacts">'+(x.id?'<button class="btn" data-go="'+esc(x.id)+'|'+x.i+'">Go to van</button>':(waves().some(w=>w[0]===x.t)?'<button class="btn" data-np="'+x.t+'">Posts</button>':''))+(x.copy?'<button class="btn" data-ncopy="'+k+'">Copy message</button>':'')+(x.id&&x.rem?'<button class="btn" data-rdone="'+esc(x.id)+'|'+x.i+'">Done</button>':'')+'</div></li>'};
   showDlg("Needs attention now",'<p class="muted">'+(mine.length?"Your DSPs: "+esc(mine.map(sn).join(", ")):"All DSPs")+(isToday()?" · "+esc(hm(ptNow().min))+" PT":" · this is not today, so only reminders and flags show")+'. Late items are red. The count on the Now button keeps itself up to date.</p>'+
     (NOWSHOW.length?(W.length?'<h3 class="nh">Dispense windows ('+W.length+')</h3><ul class="nlist">'+W.map(row).join("")+'</ul>':'')+(L.length?'<h3 class="nh">Vans ('+L.length+')</h3><ul class="nlist">'+L.map(row).join("")+'</ul>':'')+(D.length?'<h3 class="nh">Coming up ('+D.length+')</h3><ul class="nlist">'+D.map(row).join("")+'</ul>':''):'<p class="nok">Nothing needs you right now ✓</p>'))}
 function goVan(id,i){if($("dlg").open)$("dlg").close();const r=byId(id);if(!r)return;
@@ -1543,7 +1549,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1209.0915",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1209.0945",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
