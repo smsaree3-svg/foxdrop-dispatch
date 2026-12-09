@@ -304,6 +304,7 @@ details.rules{margin:8px max(4vw,16px) 0;font-size:14px;color:var(--ink2)}
 details.rules summary{cursor:pointer;min-height:32px;color:var(--ink)}
 details.rules ul{margin:6px 0 0;padding-left:20px;max-width:900px}
 .dsince{font-weight:600;opacity:.85}.dsince.late{color:#fff;background:#b4231a;border-radius:6px;padding:0 4px;opacity:1}
+.cplta{width:100%;box-sizing:border-box;min-height:300px;font:13px/1.45 ui-monospace,Consolas,monospace;white-space:pre;resize:vertical}
 .repi{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0}.repi.done{opacity:.7}.repi h3{margin:0 0 4px;font-size:15px}.repi textarea{width:100%;box-sizing:border-box;font:inherit;font-size:14px;margin:6px 0}.rchat{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;color:#fff;background:#25a35a;margin-right:4px}.rchat.internal{background:#5b6ef0}.rchat.both{background:#ef7b2e}.repdone{margin-top:12px}
 .post{margin:12px 0 0}.post h3{margin:0 0 4px;font-size:15px;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .post .btn{min-height:36px;padding:4px 10px;font-size:14px}
@@ -1438,18 +1439,24 @@ function copyList(t,d,btn){const qq=$("q").value.trim();
   const vis=lane[1].filter(r=>match(r)&&showOk(r)&&(!d||r.dsp===d));if(!vis.length)return;
   const wnm=waveName(t,lane[1]),wn=wnm.replace(/ PT$/,""),groups=byDsp(vis);
   const vans=test=>vis.reduce((n,r)=>n+vansOf(r).filter(test).length,0);
-  const per=(title,allDone,rowsFor)=>groups.map(([k,rs])=>{const l=rowsFor(rs);return l.length?"*"+title.replace("{d}",sn(k))+"*\n\n"+l.join("\n"):allDone.replace("{d}",sn(k))}).join("\n\n");
+  /* never "all done" while some vans are still at an earlier step: those are listed under it */
+  const SEC={0:["Pending creation",rs=>rs.map(r=>[r,vansOf(r).filter(v=>v.s===0&&!v.wc).length]).filter(x=>x[1]).map(([r,n])=>r.store+" - "+r.city+" ("+n+")")],
+    1:["Pending driver assignment",rs=>rs.map(r=>[r,vansOf(r).filter(v=>v.s===1).length]).filter(x=>x[1]).map(([r,n])=>r.store+" - "+r.city+" ("+n+")")],
+    2:["Pending check-in",rs=>vanLines(rs,v=>v.s===2,(r,v)=>r.store+" - "+((v.d||"").trim()||"driver?"))]};
+  const per=(title,allDone,rowsFor,early)=>groups.map(([k,rs])=>{const l=rowsFor(rs),ex=(early||[]).map(j=>{const L=SEC[j][1](rs);return L.length?"*"+SEC[j][0]+"*\n"+L.join("\n"):""}).filter(Boolean);
+    return l.length?"*"+title.replace("{d}",sn(k))+"*\n\n"+l.join("\n")+(ex.length?"\n\n"+ex.join("\n\n"):""):ex.length?allDone.replace("{d}",sn(k))+" except:\n\n"+ex.join("\n\n"):allDone.replace("{d}",sn(k))}).join("\n\n");
   const drv=(r,v)=>r.store+" - "+((v.d||"").trim()||"driver?");
   const opts=[
     ["All vans",()=>true,()=>{const out=["*"+(/PT/.test(wnm)?wnm:wnm+" PT")+" Routes*"];let n=0;groups.forEach(([k,rs])=>{out.push("","*_"+sn(k)+"_*");rs.forEach(r=>vansOf(r).forEach(x=>{out.push(vanLine(r,x));n++}))});out.push("","Total: "+n+" van"+(n===1?"":"s"));return out.join("\n")}],
     ["Pending creation",v=>v.s===0,()=>per("Tracking "+wn+" Pending Trip Creation - {d}","*{d}* - All "+wn+" routes created ✅",rs=>rs.map(r=>[r,vansOf(r).filter(v=>v.s===0).length]).filter(x=>x[1]).map(([r,n])=>r.store+" - "+r.city+" ("+n+")"))],
-    ["Pending driver",v=>v.s===1,()=>per("Tracking "+wn+" Pending Driver Assignment - {d}","*{d}* - All "+wn+" drivers assigned ✅",rs=>rs.map(r=>[r,vansOf(r).filter(v=>v.s===1).length]).filter(x=>x[1]).map(([r,n])=>r.store+" - "+r.city+" ("+n+")"))],
-    ["Pending check-in",v=>v.s===2,()=>per("Tracking "+wn+" Pending Check-in - {d}","*{d}* - All "+wn+" drivers checked in ✅",rs=>vanLines(rs,v=>v.s===2,(r,v)=>drv(r,v)+(v.n?" ("+v.n+")":"")))],
-    ["Pending dispense",v=>v.s>=1&&v.s<=3,()=>per("Tracking "+wn+" Pending Dispense - {d}","*{d}* - All "+wn+" drivers dispensed ✅",rs=>vanLines(rs,v=>v.s>=1&&v.s<=3,(r,v)=>drv(r,v)+(v.b?" - Bay #"+String(v.b).replace(/^\s*bay\s*#?\s*/i,""):"")))],
-    ["Pending departure",v=>v.s>=1&&v.s<=4,()=>per("Tracking "+wn+" Pending Departure - {d}","*{d}* - All "+wn+" drivers departed ✅",rs=>vanLines(rs,v=>v.s>=1&&v.s<=4,(r,v)=>drv(r,v)+" ("+STAGES[v.s]+")"))]];
-  showDlg("Copy list · "+(d?sn(d)+" · ":"")+(/PT/.test(wnm)?wnm:wnm+" PT"),'<p class="muted">Pick what to copy. It goes to your clipboard ready for WhatsApp or your notes.</p><div class="cplopts">'+opts.map((o,i)=>'<button class="btn'+(i?"":" pri")+'" data-cpo="'+i+'">'+esc(o[0])+' <b>'+vans(o[1])+'</b></button>').join("")+'</div><p class="muted" id="cpl-st">Showing all vans. Press a button to copy that list.</p><p><button class="btn wa" data-wa="cpl-pre">Send this list on WhatsApp</button></p><pre class="copy" id="cpl-pre"></pre>');
-  const pre=$("cpl-pre"),show=(i,b)=>{const t=opts[i][2]();pre.textContent=t;$("dlg-b").querySelectorAll("[data-cpo]").forEach(x=>x.classList.toggle("pri",x===b));copyText(t,null).then(()=>{const s=$("cpl-st");if(s)s.textContent="Copied: "+opts[i][0]+". Paste it with Ctrl+V."})};
-  $("dlg-b").querySelectorAll("[data-cpo]").forEach(b=>b.onclick=()=>show(+b.dataset.cpo,b));pre.textContent=opts[0][2]()}
+    ["Pending driver",v=>v.s===1,()=>per("Tracking "+wn+" Pending Driver Assignment - {d}","*{d}* - All "+wn+" drivers assigned ✅",rs=>rs.map(r=>[r,vansOf(r).filter(v=>v.s===1).length]).filter(x=>x[1]).map(([r,n])=>r.store+" - "+r.city+" ("+n+")"),[0])],
+    ["Pending check-in",v=>v.s===2,()=>per("Tracking "+wn+" Pending Check-in - {d}","*{d}* - All "+wn+" drivers checked in ✅",rs=>vanLines(rs,v=>v.s===2,(r,v)=>drv(r,v)+(v.n?" ("+v.n+")":"")),[0,1])],
+    ["Pending dispense",v=>v.s>=1&&v.s<=3,()=>per("Tracking "+wn+" Pending Dispense - {d}","*{d}* - All "+wn+" drivers dispensed ✅",rs=>vanLines(rs,v=>v.s>=1&&v.s<=3,(r,v)=>drv(r,v)+(v.b?" - Bay #"+String(v.b).replace(/^\s*bay\s*#?\s*/i,""):"")),[0])],
+    ["Pending departure",v=>v.s>=1&&v.s<=4,()=>per("Tracking "+wn+" Pending Departure - {d}","*{d}* - All "+wn+" drivers departed ✅",rs=>vanLines(rs,v=>v.s>=1&&v.s<=4,(r,v)=>drv(r,v)+" ("+STAGES[v.s]+")"),[0])]];
+  showDlg("Copy list · "+(d?sn(d)+" · ":"")+(/PT/.test(wnm)?wnm:wnm+" PT"),'<p class="muted">Pick what to copy. It goes to your clipboard ready for WhatsApp or your notes.</p><div class="cplopts">'+opts.map((o,i)=>'<button class="btn'+(i?"":" pri")+'" data-cpo="'+i+'">'+esc(o[0])+' <b>'+vans(o[1])+'</b></button>').join("")+'</div><p class="muted" id="cpl-st">Showing all vans. Press a button to copy that list.</p><p><button class="btn pri" id="cpl-copy">Copy this list</button> <button class="btn wa" data-wa="cpl-pre">Send this list on WhatsApp</button></p><textarea class="copy cplta" id="cpl-pre" rows="16" aria-label="The list to copy (you can edit it)"></textarea>');
+  const pre=$("cpl-pre"),show=(i,b)=>{const t=opts[i][2]();pre.value=t;$("dlg-b").querySelectorAll("[data-cpo]").forEach(x=>x.classList.toggle("pri",x===b));copyText(t,null).then(()=>{const s=$("cpl-st");if(s)s.textContent="Copied: "+opts[i][0]+". Paste it with Ctrl+V."})};
+  $("dlg-b").querySelectorAll("[data-cpo]").forEach(b=>b.onclick=()=>show(+b.dataset.cpo,b));pre.value=opts[0][2]();
+  $("cpl-copy").onclick=e=>copyText(pre.value,e.currentTarget).then(()=>{const s=$("cpl-st");if(s)s.textContent="Copied. Paste it with Ctrl+V."})}
 async function copyText(t,btn){try{await navigator.clipboard.writeText(t);if(btn){const o=btn.textContent;btn.textContent="Copied";setTimeout(()=>btn.textContent=o,1500)}}catch(e){showDlg("Copy this",'<pre class="copy">'+esc(t)+'</pre><p class="muted">Select it and press Ctrl+C.</p>')}}
 function noMoveMsg(r,v,idle){return "Hello team,\n"+r.store+" - "+(v.d||"driver?")+" |\nFlagging as there's no movement for more than "+(idle!=null&&idle>=30?idle+" min":"30 min")+" now"+(v.la!=null?", since the last delivery at "+(v.ls?"Stop "+v.ls+" ":"")+hm(v.la)+" PT":"")+", please let us know if assistance is needed.\nThank you"}
 /* Everything that is late or due soon on the DSPs this agent has picked, using the same clock rules as the lane checklist. */
@@ -1655,7 +1662,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1209.1915",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1209.1945",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
