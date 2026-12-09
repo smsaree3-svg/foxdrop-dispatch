@@ -438,7 +438,7 @@ details.rules ul{margin:6px 0 0;padding-left:20px;max-width:900px}
 {
 const STAGES=["Not created","Created","Assigned","Checked in","Dispensed","Departed","Completed","Cancelled","Released","Returns open"];
 const SC=["#c9c8c2","#5b8def","#8b6cf0","#f0a830","#ef7b2e","#46b97a","#1f8a4c","#555b66","#3d424c","#b4231a"];
-const SHORT={"Advanced Courier Express":"ACE","Arcadia Express":"Arcadia","Brother Express":"Brother","Feng Fan":"FFD","Global Expansion":"Global","LM NW":"LM NW","Last Mile Solutions":"LMS","Long mile":"LML","March Y":"March Y","Speedway":"Speedway","Trax Transport LLC":"TRAX","SwiftPath Logistics":"SwiftPath","Prime":"Prime","Skyline USA Inc":"Skyline"};
+const SHORT={"Advanced Courier Express":"ACE","Arcadia Express":"Arcadia","Brother Express":"Brother","Feng Fan":"FFD","Global Expansion":"Global","LM NW":"LM NW","Last Mile Solutions":"LMS","Long mile":"LML","March Y":"March Y","Speedway":"Speedway","Trax Transport LLC":"TRAX","SwiftPath Logistics":"SwiftPath","Prime":"Prime","1MileAway":"1MileAway","GoldShore Logistics":"GoldShore","Skyline USA Inc":"Skyline"};
 const PROG_EXC={"2119|600":"IP","2051|660":"DFS","2886|720":"DFS"};
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -635,8 +635,8 @@ function byline(id){const s=slots[id];if(!s||!s.by||/^[a-z0-9_-]{16,}$/i.test(s.
    "more than" is strict. 8, 9 and 11 AM waves are not in the table: 8/9 AM use the 10 AM limits and 11 AM uses the Noon limits (assumed). */
 const RISK={600:{10:["left",30],8:["left",25],6:["left",20],4:["open",1020]},720:{10:["left",30],8:["left",25],6:["left",20]},780:{8:["pct",60]},840:{8:["pct",60],6:["left",20]},900:{6:["left",20]},960:{6:["left",20]}};
 const RISK_ALIAS={480:600,540:600,660:720};
-const RISK_ORDER=[["Global","Global"],["LMS","LMS"],["Speedway","Speedway"],["Arcadia","Arcadia"],["March Y","MYL"],["Brother","Brother"],["LML","LML"],["FFD","FFD"],["LMNW","LM North West"],["ACE","ACE"],["Trax","TRAX"],["SwiftPath","SwiftPath"],["Prime","Prime"],["Skyline","Skyline"]];
-const NOTES_ORDER=[["LMS","LMS"],["Global","Global"],["Arcadia","Arcadia"],["Speedway","Speedway"],["LMNW","LM North West"],["March Y","MYL"],["Brother","Brother"],["LML","LML"],["FFD","FFD"],["ACE","ACE"],["Trax","TRAX"],["SwiftPath","SwiftPath"],["Prime","Prime"],["Skyline","Skyline"]];
+const RISK_ORDER=[["Global","Global"],["LMS","LMS"],["Speedway","Speedway"],["Arcadia","Arcadia"],["March Y","MYL"],["Brother","Brother"],["LML","LML"],["FFD","FFD"],["LMNW","LM North West"],["ACE","ACE"],["Trax","TRAX"],["SwiftPath","SwiftPath"],["Prime","Prime"],["Skyline","Skyline"],["1MileAway","1MileAway"],["GoldShore","GoldShore"]];
+const NOTES_ORDER=[["LMS","LMS"],["Global","Global"],["Arcadia","Arcadia"],["Speedway","Speedway"],["LMNW","LM North West"],["March Y","MYL"],["Brother","Brother"],["LML","LML"],["FFD","FFD"],["ACE","ACE"],["Trax","TRAX"],["SwiftPath","SwiftPath"],["Prime","Prime"],["Skyline","Skyline"],["1MileAway","1MileAway"],["GoldShore","GoldShore"]];
 function riskOf(r,v){if(v.s!==5)return null;const m=/(\d+)\s*\/\s*(\d+)/.exec(v.p||"");if(!m)return null;const done=+m[1],tot=+m[2];if(!tot)return null;
   const st=vanT(r,v),w=((Math.ceil(st/60-0.5)*60)+1440)%1440,wk=RISK[w]?w:RISK_ALIAS[w],hrs=parseInt(r.hrs,10),rule=wk&&RISK[wk]&&RISK[wk][hrs];if(!rule)return null;const left=tot-done;
   if(isToday()&&rule[0]!=="open"&&ptNow().min<st+hrs*30)return null;
@@ -937,7 +937,7 @@ $("b-extra").onclick=()=>{const ds=allDsps().map(x=>x[0]);const ts=[...new Set(r
 async function removeExtra(id){if(db&&writable){try{await db.doc("days/"+$("day").value+"/extras/"+id).delete();await db.doc("days/"+$("day").value+"/slots/x-"+id).delete()}catch(e){note("Could not remove that extra trip ("+(e&&e.code||"error")+").")}}else{delete extras[id];render()}}
 
 /* ---------- Nash sync (paste from the Foxdrop Board Sync bookmark) ---------- */
-const DSPS=[["ACE","Advanced Courier Express","Advanced Courier Express Drivers"],["Arcadia","Arcadia Express","Arcadia Express Drivers"],["Brother","Brother Express","Brother Express Drivers"],["FFD","Feng Fan","Feng Fan Delivery"],["Global","Global Expansion","Global Expansion Drivers"],["LML","Long mile","LML Drivers"],["LMS","Last Mile Solutions","LMS Drivers"],["LMNW","LM NW","LM North West"],["March Y","March Y","March Ychun Drivers"],["Speedway","Speedway","SpeedwayX Drivers"],["Trax","Trax Transport LLC","Trax Transport"],["Skyline","Skyline USA Inc","Skyline USA Drivers"],["SwiftPath","SwiftPath Logistics","SwiftPath Logistics Drivers"],["Prime","Prime","Prime Drivers"]];
+const DSPS=[["ACE","Advanced Courier Express","Advanced Courier Express Drivers"],["Arcadia","Arcadia Express","Arcadia Express Drivers"],["Brother","Brother Express","Brother Express Drivers"],["FFD","Feng Fan","Feng Fan Delivery"],["Global","Global Expansion","Global Expansion Drivers"],["LML","Long mile","LML Drivers"],["LMS","Last Mile Solutions","LMS Drivers"],["LMNW","LM NW","LM North West"],["March Y","March Y","March Ychun Drivers"],["Speedway","Speedway","SpeedwayX Drivers"],["Trax","Trax Transport LLC","Trax Transport"],["Skyline","Skyline USA Inc","Skyline USA Drivers"],["SwiftPath","SwiftPath Logistics","SwiftPath Logistics Drivers"],["Prime","Prime","Prime Drivers"],["1MileAway","1MileAway","1 Mile Away Drivers"],["GoldShore","GoldShore Logistics","Gold Shore Logistics Drivers"]];
 const nrm=s=>String(s==null?"":s).toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 const LOOK={};DSPS.forEach(r=>{[r[0],r[1],r[2]].forEach(a=>LOOK[nrm(a)]=r[0]);LOOK[nrm(r[2].replace(/\b(drivers?|delivery|llc)\b/gi," "))]=r[0]});
 const NOISE=/\b(drivers?|delivery|deliveries|llc|inc|the)\b/g;
@@ -1265,7 +1265,7 @@ async function applySheet(sp,day,std){const doc={title:sp.title,file:sp.file,she
 /* ---------- Fetch from Nash (site version, Foxdrop Fetch extension) ----------
    The extension reads the route rows on the agent's own open Nash screen, the same way the Board Sync bookmark does.
    No API and nothing runs by itself: only when someone presses Fetch from Nash. */
-const FX_EXT_VER="1.8.5";
+const FX_EXT_VER="1.8.6";
 function extVer(){return document.documentElement.getAttribute("data-fx-fetch")||""}
 function verLess(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)<(y[i]||0)}return false}
 const IS_EDGE=/Edg\//.test(navigator.userAgent),EXT_PAGE=IS_EDGE?"edge://extensions":"chrome://extensions",BROWSER=IS_EDGE?"Edge":"Chrome";
@@ -1627,7 +1627,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1209.1530",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1209.1600",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
