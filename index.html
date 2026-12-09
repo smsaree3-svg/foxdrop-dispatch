@@ -1512,11 +1512,15 @@ function incidents(){const out=[];if(!plan||!isToday())return out;const now=ptNo
       msg:"*"+wn+" Routes Pending Dispense - "+d+" ("+tRel(t,now)+")*\n\n"+pd.map(x=>ln(x)+(x.v.b?" - Bay #"+String(x.v.b).replace(/^bay\s*#?/i,""):"")).join("\n")+"\n\nPlease confirm if the above are visible as arrived on GIF."});
     if(s4.length&&now>=t+30)add({key:"dnd|"+t+"|"+g.dsp+"|"+s4.length,chat:"dsp",t,due:t+30,dsp:d,title:d+" "+wn+": "+s4.length+" dispensed, not departed",why:"Everyone departed by T+60. Missing packages: fail as Package Not Found and depart; over a quarter missing, hold and check with us.",
       msg:s4.map(x=>{const m=/(\d+)\s*\/\s*(\d+)/.exec(x.v.p||"");return m&&(+m[2]-+m[1])>+m[2]/4?"*"+ln(x)+" ("+m[1]+"/"+m[2]+")*\nThe driver has scanned only "+m[1]+" of "+m[2]+" packages ("+(+m[2]-+m[1])+" missing, over a quarter of the load). Please hold the driver at the store and check with us before departing. TY!":m&&+m[1]<+m[2]?"*"+ln(x)+" ("+m[1]+"/"+m[2]+")*\nThe driver has been scanning for a while. If the missing packages are not provided in the next 5 min, please advise the driver to fail the remaining packages as Package Not Found and depart (not RTS). TY!":"*"+ln(x)+"*\nThe driver has completed scanning. Please advise the driver to mark \"Pickup Complete\" and depart. TY!"}).join("\n\n")})});
+  const RK={};
   waves().forEach(([,list])=>list.forEach(r=>vansOf(r).forEach((v,i)=>{const id=slotId(r),d=sn(r.dsp),t=vanT(r,v),who=r.store+(r.vans>1?" van "+(i+1):"")+" · "+(v.d||r.city),base={id,i,t,dsp:d};
     const idle=idleOf(v);if(idle!=null&&idle>=30&&codeOf(r.dsp)!=="LMS")add(Object.assign({},base,{key:"nm|"+id+"|"+i+"|"+(v.la||0)+"|"+Math.floor((idle-30)/30),chat:"dsp",due:now-(idle-30)%30,title:who+": no movement for "+idle+" min",why:"Flag no movement after 30 minutes; ask again only after 25 to 30 minutes. LMS is not flagged for this (co-mingle clause).",msg:noMoveMsg(r,v,idle)}));
     if(zeroOf(r,v))add(Object.assign({},base,{key:"zero|"+id+"|"+i,chat:"dsp",due:now,title:who+": departed, 0 deliveries ("+v.p+")",why:"A driver who departed but has not started delivering gets a check-in message.",msg:r.store+" - "+(v.d||"driver?")+" departed but hasn't completed any delivery yet ("+v.p+"). Just checking if everything is alright or if the driver needs any help from our side."}));
-    const k=riskOf(r,v);if(k)add(Object.assign({},base,{key:"risk|"+id+"|"+i,chat:"internal",due:now,title:who+": high risk, "+k.why,why:"High risk routes are flagged for completion risk.",msg:"*Flagging for completion risk:*\n\n"+r.store+" - "+(v.d||r.city)+" - "+v.p+" ("+k.why+(k.pace?", pace "+k.pace:"")+")"}));
+    const k=riskOf(r,v);if(k)(RK[d]=RK[d]||[]).push({id:id+"#"+i,line:r.store+" - "+(v.d||r.city)+" - "+v.p+" ("+k.why+(k.pace?", pace "+k.pace:"")+")"});
     if(v.d&&![6,7,8].includes(v.s)){const du=dupOf(r,i);if(du)add(Object.assign({},base,{key:"dup|"+nrm(v.d)+"|"+id+"|"+i,chat:"dsp",due:now,title:who+": driver on two routes",why:"No driver on two routes: flag it and ask the DSP to assign someone else.",msg:r.store+" - "+(v.d||"driver?")+" ("+hm(r.pt)+") is also assigned to "+du+". A driver cannot run two routes. Please assign a different driver to one of them. Thank you."}))}})));
+  /* high risk: one post per DSP with the full current list; a new van on the list makes a new post */
+  Object.keys(RK).sort().forEach(d=>{const L=RK[d],sig=L.map(x=>x.id).sort().join(",");let hsh=0;for(let j=0;j<sig.length;j++)hsh=(hsh*31+sig.charCodeAt(j))|0;
+    add({key:"risk|"+d+"|"+L.length+"|"+(hsh>>>0).toString(36),chat:"internal",t:0,due:now,dsp:d,title:d+": "+L.length+" high risk route"+(L.length>1?"s":""),why:"High risk routes are flagged for completion risk, as one full list.",msg:"*Flagging for completion risk - "+d+":*\n\n"+L.map(x=>x.line).join("\n")})});
   return out}
 const REPCHAT={dsp:"DSP chat",internal:"Internal chat",both:"DSP and internal chats"};
 let REPCUR=[];
@@ -1613,7 +1617,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1209.1100",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1209.1115",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
