@@ -719,8 +719,20 @@ let typing={},tbase={};$("board").addEventListener("input",e=>{const f=e.target.
 ["show","q"].forEach(k=>$(k).addEventListener("input",render));
 /* ---------- WhatsApp posts ---------- */
 const byDsp=list=>{const by={};list.forEach(r=>(by[r.dsp]=by[r.dsp]||[]).push(r));return Object.keys(by).sort().map(d=>[d,by[d].sort((a,b)=>+a.store-+b.store)])};
+/* Planned vs created for one dispense: per store (and DSP) how many trips were planned, how many exist in Nash, what is still pending and what is extra */
+function planTally(rows){const by={},T={plan:0,created:0,pending:0,extra:0,cancel:0,rel:0};
+  rows.forEach(r=>{const k=r.store+"|"+r.dsp,e=by[k]=by[k]||{store:r.store,city:r.city||"",dsp:r.dsp,plan:0,created:0,pending:0,extra:0,cancel:0,rel:0};
+    vansOf(r).forEach(v=>{if(r.x){if(v.s!==7){e.extra++;T.extra++}return}e.plan++;T.plan++;
+      if(v.s===7||v.wc){e.cancel++;T.cancel++}else if(v.s===8){e.rel++;T.rel++}else if(v.s===0){e.pending++;T.pending++}else{e.created++;T.created++}})});
+  T.stores=Object.values(by).filter(e=>e.plan||e.extra).sort((a,b)=>String(a.store).localeCompare(String(b.store),undefined,{numeric:true}));return T}
+function tallyLine(e){const bits=[e.plan+" planned",(e.created+e.extra)+" created"];if(e.pending)bits.push("⚠️ "+e.pending+" pending creation");if(e.extra)bits.push("➕ "+e.extra+" extra");if(e.cancel)bits.push(e.cancel+" cancelled");if(e.rel)bits.push(e.rel+" released");return e.store+" - "+e.city+": "+bits.join(", ")+(!e.pending&&!e.extra&&!e.cancel&&!e.rel?" ✅":"")}
+function tallyHead(T){return "Planned "+T.plan+" · Created "+(T.created+T.extra)+" · Pending "+T.pending+" · Extra "+T.extra+(T.cancel?" · Cancelled "+T.cancel:"")+(T.rel?" · Released "+T.rel:"")}
+/* the full list, per DSP and store */
+function tallyText(rows,title){const out=["*Planned vs created · "+title+"*",tallyHead(planTally(rows))];byDsp(rows).forEach(([d,rs])=>{const T=planTally(rs);out.push("","*_"+sn(d)+"_* ("+tallyHead(T)+")");T.stores.forEach(e=>out.push(tallyLine(e)))});return out.join("\n")}
+/* the short version added under every copied list: totals, then only the stores with something pending or extra */
+function tallyFoot(rows,title){const T=planTally(rows),fl=T.stores.filter(e=>e.pending||e.extra).sort((a,b)=>String(sn(a.dsp)).localeCompare(String(sn(b.dsp)))||String(a.store).localeCompare(String(b.store),undefined,{numeric:true}));return "\n\n*Planned vs created · "+title+"*\n"+tallyHead(T)+(fl.length?"\n"+fl.map(e=>sn(e.dsp)+" - "+tallyLine(e)).join("\n"):"\nAll planned routes created, no extras ✅")}
 function vanLines(rs,test,fmt){const out=[];rs.forEach(r=>vansOf(r).forEach((v,i)=>{if(test(v))out.push(fmt(r,v,i))}));return out}
-function lanePosts(t){const list=(waves().find(w=>w[0]===t)||[0,[]])[1],wn=waveName(t,list).replace(" PT / "," PT / ").replace(/ PT$/,""),now=ptNow().min,tl=isToday()?" ("+tRel(t,now)+")":"";const posts=[["Wave progress",waveProgress(list,wn)]];
+function lanePosts(t){const list=(waves().find(w=>w[0]===t)||[0,[]])[1],wn=waveName(t,list).replace(" PT / "," PT / ").replace(/ PT$/,""),now=ptNow().min,tl=isToday()?" ("+tRel(t,now)+")":"";const posts=[["Wave progress",waveProgress(list,wn)],["Planned vs created",tallyText(list,wn)]];
   /* a post never says "all done" while some of the DSP's vans are still at an earlier step: those are listed under it (pending creation, assignment, check-in) */
   const SEC={0:["Pending creation",rs=>rs.map(r=>[r,vansOf(r).filter(v=>v.s===0&&!v.wc).length]).filter(x=>x[1]).map(([r,n])=>r.store+" - "+r.city+" ("+n+")")],
     1:["Pending driver assignment",rs=>rs.map(r=>[r,vansOf(r).filter(v=>v.s===1).length]).filter(x=>x[1]).map(([r,n])=>r.store+" - "+r.city+" ("+n+")")],
@@ -1474,14 +1486,15 @@ function copyList(t,d,btn){const qq=$("q").value.trim();
   const drv=(r,v)=>r.store+" - "+((v.d||"").trim()||"driver?");
   const opts=[
     ["All vans",()=>true,()=>{const out=["*"+(/PT/.test(wnm)?wnm:wnm+" PT")+" Routes*"];let n=0;groups.forEach(([k,rs])=>{out.push("","*_"+sn(k)+"_*");rs.forEach(r=>vansOf(r).forEach(x=>{out.push(vanLine(r,x));n++}))});out.push("","Total: "+n+" van"+(n===1?"":"s"));return out.join("\n")}],
+    ["Planned vs created",v=>false,()=>tallyText(vis,wn),1],
     ["Pending creation",v=>v.s===0,()=>per("Tracking "+wn+" Pending Trip Creation - {d}","*{d}* - All "+wn+" routes created ✅",rs=>rs.map(r=>[r,vansOf(r).filter(v=>v.s===0).length]).filter(x=>x[1]).map(([r,n])=>r.store+" - "+r.city+" ("+n+")"))],
     ["Pending driver",v=>v.s===1,()=>per("Tracking "+wn+" Pending Driver Assignment - {d}","*{d}* - All "+wn+" drivers assigned ✅",rs=>rs.map(r=>[r,vansOf(r).filter(v=>v.s===1).length]).filter(x=>x[1]).map(([r,n])=>r.store+" - "+r.city+" ("+n+")"),[0])],
     ["Pending check-in",v=>v.s===2,()=>per("Tracking "+wn+" Pending Check-in - {d}","*{d}* - All "+wn+" drivers checked in ✅",rs=>vanLines(rs,v=>v.s===2,(r,v)=>drv(r,v)+(v.n?" ("+v.n+")":"")),[0,1])],
     ["Pending dispense",v=>v.s>=1&&v.s<=3,()=>per("Tracking "+wn+" Pending Dispense - {d}","*{d}* - All "+wn+" drivers dispensed ✅",rs=>vanLines(rs,v=>v.s>=1&&v.s<=3,(r,v)=>drv(r,v)+(v.b?" - Bay #"+String(v.b).replace(/^\s*bay\s*#?\s*/i,""):"")),[0])],
     ["Pending departure",v=>v.s>=1&&v.s<=4,()=>per("Tracking "+wn+" Pending Departure - {d}","*{d}* - All "+wn+" drivers departed ✅",rs=>vanLines(rs,v=>v.s>=1&&v.s<=4,(r,v)=>drv(r,v)+" ("+STAGES[v.s]+")"),[0])]];
-  showDlg("Copy list · "+(d?sn(d)+" · ":"")+(/PT/.test(wnm)?wnm:wnm+" PT"),'<p class="muted">Pick what to copy. It goes to your clipboard ready for WhatsApp or your notes.</p><div class="cplopts">'+opts.map((o,i)=>'<button class="btn'+(i?"":" pri")+'" data-cpo="'+i+'">'+esc(o[0])+' <b>'+vans(o[1])+'</b></button>').join("")+'</div><p class="muted" id="cpl-st">Showing all vans. Press a button to copy that list.</p><p><button class="btn pri" id="cpl-copy">Copy this list</button> <button class="btn wa" data-wa="cpl-pre">Send this list on WhatsApp</button></p><textarea class="copy cplta" id="cpl-pre" rows="16" aria-label="The list to copy (you can edit it)"></textarea>');
-  const pre=$("cpl-pre"),show=(i,b)=>{const t=opts[i][2]();pre.value=t;$("dlg-b").querySelectorAll("[data-cpo]").forEach(x=>x.classList.toggle("pri",x===b));copyText(t,null).then(()=>{const s=$("cpl-st");if(s)s.textContent="Copied: "+opts[i][0]+". Paste it with Ctrl+V."})};
-  $("dlg-b").querySelectorAll("[data-cpo]").forEach(b=>b.onclick=()=>show(+b.dataset.cpo,b));pre.value=opts[0][2]();
+  showDlg("Copy list · "+(d?sn(d)+" · ":"")+(/PT/.test(wnm)?wnm:wnm+" PT"),'<p class="muted">Pick what to copy. It goes to your clipboard ready for WhatsApp or your notes.</p><div class="cplopts">'+opts.map((o,i)=>'<button class="btn'+(i?"":" pri")+'" data-cpo="'+i+'">'+esc(o[0])+(o[3]?' <b>'+planTally(vis).plan+'</b>':' <b>'+vans(o[1])+'</b>')+'</button>').join("")+'</div><p class="muted" id="cpl-st">Showing all vans. Press a button to copy that list.</p><p><button class="btn pri" id="cpl-copy">Copy this list</button> <button class="btn wa" data-wa="cpl-pre">Send this list on WhatsApp</button></p><textarea class="copy cplta" id="cpl-pre" rows="16" aria-label="The list to copy (you can edit it)"></textarea>');
+  const foot=()=>tallyFoot(vis,wn),full=i=>opts[i][2]()+(opts[i][3]?"":foot());const pre=$("cpl-pre"),show=(i,b)=>{const t=full(i);pre.value=t;$("dlg-b").querySelectorAll("[data-cpo]").forEach(x=>x.classList.toggle("pri",x===b));copyText(t,null).then(()=>{const s=$("cpl-st");if(s)s.textContent="Copied: "+opts[i][0]+". Paste it with Ctrl+V."})};
+  $("dlg-b").querySelectorAll("[data-cpo]").forEach(b=>b.onclick=()=>show(+b.dataset.cpo,b));pre.value=full(0);
   $("cpl-copy").onclick=e=>copyText(pre.value,e.currentTarget).then(()=>{const s=$("cpl-st");if(s)s.textContent="Copied. Paste it with Ctrl+V."})}
 async function copyText(t,btn){try{await navigator.clipboard.writeText(t);if(btn){const o=btn.textContent;btn.textContent="Copied";setTimeout(()=>btn.textContent=o,1500)}}catch(e){showDlg("Copy this",'<pre class="copy">'+esc(t)+'</pre><p class="muted">Select it and press Ctrl+C.</p>')}}
 function noMoveMsg(r,v,idle){return "Hello team,\n"+sn(r.dsp)+" - "+r.store+" - "+(v.d||"driver?")+" |\nFlagging as there's no movement for more than "+(idle!=null&&idle>=30?idle+" min":"30 min")+" now"+(v.la!=null?", since the last delivery at "+(v.ls?"Stop "+v.ls+" ":"")+hm(v.la)+" PT":"")+", please let us know if assistance is needed.\nThank you"}
@@ -1716,7 +1729,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1210.0945",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1210.1000",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
