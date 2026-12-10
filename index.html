@@ -1637,7 +1637,7 @@ function incidents(){const out=[];if(!plan||!isToday())return out;const now=ptNo
   {const LG={};waves().forEach(([,list])=>list.forEach(r=>vansOf(r).forEach((v,i)=>{if(!lowStops(v)||v.s<1||v.s>3)return;const t=vanT(r,v),d=sn(r.dsp),id=slotId(r),who=r.store+(r.vans>1?" van "+(i+1):"")+" · "+(v.d||r.city);
       add({id,i,t,dsp:d,key:"low|"+(v.j||id+"#"+i),chat:"internal",due:now,title:who+": created with only "+v.ts+" stop"+(v.ts>1?"s":""),why:"Low stop routes (2 to 10 stops) are posted for visibility in the internal chat first; a lead decides whether to take it or wait for a bigger route.",
         msg:"For visibility - "+d+" | Route "+r.store+" - "+(v.d||"no driver yet")+" has only "+v.ts+" stop"+(v.ts>1?"s":"")+"."});
-      const k=t+"|"+r.dsp+"|"+r.store;(LG[k]=LG[k]||{t,r,d,L:[]}).L.push(v)})));
+      if(v.s!==1)return;const k=t+"|"+r.dsp+"|"+r.store;(LG[k]=LG[k]||{t,r,d,L:[]}).L.push(v)})));
     Object.keys(LG).forEach(k=>{const g=LG[k],n=g.L.length;add({id:slotId(g.r),i:0,t:g.t,dsp:g.d,key:"lowd|"+g.L.map(v=>v.j||"").sort().join("."),chat:"dsp",due:now,title:g.d+" "+hm(g.t)+": "+g.r.store+" - "+n+" low stop route"+(n>1?"s":"")+" ("+g.L.map(v=>v.ts).join(", ")+" stops), hold assignment",why:"Send this only if the lead decides to wait for a bigger route. If no other trips are coming (low volume day), tell the DSP instead: please have the driver take it, Walmart has asked us to take whatever is created today.",
       msg:"Team, for awareness - "+g.r.store+" ("+n+") route"+(n>1?"s have":" has")+" only a few stops. Please do not assign drivers to these routes yet. We will advise once a new route is created for assignment. ty!"})})}
   /* extra trips: a route Nash created that is not on the dispense sheet (or more vans than the sheet has) is posted as soon as it shows.
@@ -1746,7 +1746,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1210.1200",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1210.1215",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
