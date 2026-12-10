@@ -889,7 +889,7 @@ function reviewDay(logs){const R={};const all=rowsOf();const endAt=t=>t+(+(/\d+/
   if(logs.length){const first=Math.max(360,logs[0].k/60|0);let prev=null;logs.forEach(e=>{const m=e.k/60;if(prev!=null&&m-prev>3&&prev>=360&&prev<1080)gaps.push([Math.round(prev),Math.round(m)]);prev=m});
     if(isToday()){const n=ptNow().min;if(prev!=null&&n-prev>3&&prev>=360&&prev<1080)gaps.push([Math.round(prev),Math.round(Math.min(n,1080)),1])}}
   const why={};bad.forEach(e=>{const k=String(e.m||"").replace(/\d+/g,"#").slice(0,90);why[k]=(why[k]||0)+1});
-  R.fetch={reads:ok.length,failed:bad.length,partial:part.length,gaps,why,first:logs.length?logs[0].t:null,last:logs.length?logs[logs.length-1].t:null};
+  const tms=ok.filter(e=>e.ms>0);R.fetch={reads:ok.length,failed:bad.length,partial:part.length,gaps,why,avgMs:tms.length?Math.round(tms.reduce((a,e)=>a+e.ms,0)/tms.length):0,capN:tms.filter(e=>e.md==="cap").length,tmN:tms.length,first:logs.length?logs[0].t:null,last:logs.length?logs[logs.length-1].t:null};
   // the day's end state
   const hand=[],notCreated=[],open=[],noDriver=[],noDetail=[];let extra=0,moved=0;
   all.forEach(r=>{if(r.x)extra+=r.vans;vansOf(r).forEach((v,i)=>{const it={r,i,v};
@@ -904,9 +904,9 @@ function reviewDay(logs){const R={};const all=rowsOf();const endAt=t=>t+(+(/\d+/
 async function fixHand(items){let n=0;for(const it of items){const vs=vansOf(it.r).map(v=>Object.assign({},v));const v=vs[it.i];if(!v||v.ns==null)continue;v.s=v.ns;v.hs=null;await save(it.r,vs,"nash");n++}return n}
 async function markReleased(items){const by={};items.forEach(it=>{const id=slotId(it.r);(by[id]=by[id]||{r:it.r,is:[]}).is.push(it.i)});let n=0;for(const id of Object.keys(by)){const g=by[id],vs=vansOf(g.r).map(v=>Object.assign({},v));g.is.forEach(i=>{if(vs[i]&&vs[i].s===0){vs[i].s=8;n++}});await save(g.r,vs,"review")}return n}
 let REVIEW=null;
-async function runReview(auto){if(!db||!plan)return null;const day=$("day").value;const logs=await readLogs(day);const R=reviewDay(logs);
+async function runReview(auto){if(!db||!plan)return null;const day=$("day").value;const logs=await readLogs(day);const R=reviewDay(logs);R.acc=await accLoad(day);
   let fixed=0;if(auto&&writable&&R.hand.length){fixed=await fixHand(R.hand);R.fixedHand=fixed;R.hand=[]}
-  const issues=R.fetch.failed+R.fetch.gaps.length+R.hand.length+R.notCreated.length+R.noDriver.length;
+  const issues=R.fetch.failed+R.fetch.gaps.length+R.hand.length+R.notCreated.length+R.noDriver.length+(R.acc&&R.acc.list?R.acc.list.length+(R.acc.more||0):0);
   REVIEW={day,at:new Date().toISOString(),pt:ptNow().min,R,issues};
   if(auto&&writable){try{await db.doc("days/"+day+"/meta/review").set({at:REVIEW.at,by:me||"",issues,fixed,reads:R.fetch.reads,failed:R.fetch.failed,gaps:R.fetch.gaps.length,partial:R.fetch.partial,notCreated:R.notCreated.length,open:R.open.length,noDetail:R.noDetail.length})}catch(e){}}
   drawReviewBtn();return REVIEW}
@@ -917,9 +917,10 @@ function showReview(){const V=REVIEW;if(!V){showDlg("Day review",'<p class="mute
   const now=ptNow(),due=R.notCreated.filter(it=>!isToday()||now.min>=it.r.pt+240);
   const grouped=a=>{const g={};a.forEach(it=>{const k=slotId(it.r);(g[k]=g[k]||{r:it.r,n:0}).n++});return'<ul>'+Object.values(g).sort((x,y)=>x.r.pt-y.r.pt||String(x.r.store).localeCompare(String(y.r.store))).map(x=>'<li>'+esc(x.r.store+" "+x.r.city+" · "+hm(x.r.pt)+" · "+sn(x.r.dsp)+" · "+x.n+" trip"+(x.n>1?"s":""))+'</li>').join("")+'</ul>'};
   let h='<div class="rv"><p class="muted">'+esc(V.day)+' · reviewed '+hm(V.pt)+' PT'+(R.fixedHand?' · '+R.fixedHand+' hand-set steps set back to Nash\'s final status':'')+'</p>';
-  h+='<h3>Auto-fetch</h3><p>'+(F.reads?F.reads+' reads'+(F.first!=null?' from '+hm(F.first)+' to '+hm(F.last)+' PT':''):'No reads recorded for this day (the log starts with board build 1207.0900).')+(F.partial?' · '+F.partial+' partial':'')+(F.failed?' · <span class="bad">'+F.failed+' failed</span>':'')+'</p>'+
+  h+='<h3>Auto-fetch</h3><p>'+(F.reads?F.reads+' reads'+(F.first!=null?' from '+hm(F.first)+' to '+hm(F.last)+' PT':''):'No reads recorded for this day (the log starts with board build 1207.0900).')+(F.partial?' · '+F.partial+' partial':'')+(F.failed?' · <span class="bad">'+F.failed+' failed</span>':'')+(F.tmN?' · average read '+(F.avgMs/1000).toFixed(1)+' s, '+Math.round(100*F.capN/F.tmN)+'% from Nash\'s own data':'')+'</p>'+
     (F.gaps.length?'<p class="bad">Gaps over 3 minutes during the shift: '+F.gaps.map(g=>hm(g[0])+' to '+(g[2]?'now (still no reads)':hm(g[1]))).join(", ")+'</p>':(F.reads?'<p class="ok">No gaps over 3 minutes.</p>':''))+
     (Object.keys(F.why).length?'<ul>'+Object.keys(F.why).map(k=>'<li>'+F.why[k]+'x '+esc(k)+'</li>').join("")+'</ul>':'');
+  const A=R.acc;if(A&&A.n){const bad=A.list.length+(A.more||0);h+='<h3>Board vs Nash at the last full read ('+hm(A.at)+' PT)</h3><p class="'+(bad?'bad':'ok')+'">'+A.ok+' of '+A.n+' routes match Nash exactly'+(bad?', '+bad+' to check':'')+'.</p><ul>'+Object.keys(A.by).sort().map(c=>{const b=A.by[c];return '<li>'+esc(sn(dspOfCode(c))+': '+b.nash+' routes, '+b.ok+' match'+(b.bad?', '+b.bad+' differ':'')+(b.miss?', '+b.miss+' not on the board':'')+(b.gone?', '+b.gone+' on the board but not in Nash':''))+'</li>'}).join('')+'</ul>'+(A.list.length?'<ul>'+A.list.map(x=>'<li>'+esc(sn(dspOfCode(x.c))+' · '+x.st+' · '+hm(x.pt)+(x.d?' · '+x.d:'')+' · '+x.w)+'</li>').join('')+(A.more?'<li>and '+A.more+' more</li>':'')+'</ul>':'')}
   h+='<h3>Trips never created ('+R.notCreated.length+')</h3>'+(R.notCreated.length?grouped(R.notCreated):'<p class="ok">None.</p>')+(due.length&&writable?'<p><button class="btn" id="rv-rel">Mark the '+due.length+' past T+4h as Released</button></p>':'');
   h+='<h3>Steps set by hand that Nash never confirmed ('+R.hand.length+')</h3>'+list(R.hand)+(R.hand.length&&writable?'<p><button class="btn" id="rv-hand">Set them to Nash\'s status</button></p>':'');
   h+='<h3>Routes still open in Nash ('+R.open.length+')</h3>'+list(R.open,25);
@@ -930,7 +931,7 @@ function showReview(){const V=REVIEW;if(!V){showDlg("Day review",'<p class="mute
   if($("rv-rel"))$("rv-rel").onclick=async()=>{$("rv-rel").disabled=true;const n=await markReleased(due);notify(n+" trips marked Released");REVIEW=null;showReview()};
   if($("rv-hand"))$("rv-hand").onclick=async()=>{$("rv-hand").disabled=true;const n=await fixHand(R.hand);notify(n+" vans set to Nash's status");REVIEW=null;showReview()};
   $("rv-again").onclick=()=>{REVIEW=null;showReview()};
-  const rvText=()=>"*Day review "+V.day+"*\nAuto-fetch: "+F.reads+" reads, "+F.failed+" failed, "+F.partial+" partial, "+F.gaps.length+" gaps\nNever created: "+R.notCreated.length+"\nStill open in Nash: "+R.open.length+"\nHand-set not confirmed: "+R.hand.length+"\nNo driver name: "+R.noDriver.length;$("rv-wa").onclick=()=>waOpen(rvText());
+  const rvText=()=>"*Day review "+V.day+"*\nAuto-fetch: "+F.reads+" reads, "+F.failed+" failed, "+F.partial+" partial, "+F.gaps.length+" gaps\nNever created: "+R.notCreated.length+"\nStill open in Nash: "+R.open.length+"\nHand-set not confirmed: "+R.hand.length+"\nNo driver name: "+R.noDriver.length+(R.acc&&R.acc.n?"\nBoard vs Nash: "+R.acc.ok+" of "+R.acc.n+" match, "+(R.acc.list.length+(R.acc.more||0))+" to check":"");$("rv-wa").onclick=()=>waOpen(rvText());
   $("rv-copy").onclick=async()=>{const t=rvText();try{await navigator.clipboard.writeText(t);$("rv-copy").textContent="Copied"}catch(e){}}}
 $("b-review").onclick=()=>{document.querySelector("details.more").open=false;showReview()};window.__runReview=runReview;window.__fixHand=fixHand;
 /* after hours: the first board open at or after 7 PM Pacific runs the review once for everyone */
@@ -1026,7 +1027,7 @@ async function applyNash(p,msg){nashApplyAt=p.data.at;
     const exIds=Object.keys(p.ex);
     for(const id of exIds){const e=p.ex[id],pr=rowsOf().find(r=>r.store===e.store&&!r.x)||{},dspName=(rowsOf().find(r=>codeOf(r.dsp)===e.code)||{}).dsp||e.code;
       const xo=extras[id];if(!xo||xo.dsp!==dspName||+xo.pt!==e.pt||+xo.vans!==e.list.length||xo.store!==e.store)await db.doc("days/"+p.day+"/extras/"+id).set({store:e.store,city:pr.city||"",state:pr.state||"",dsp:dspName,pt:e.pt,vans:e.list.length,hrs:pr.hrs||"",by:me||uid||"",at:new Date().toISOString(),src:"nash"});
-      const vs=e.list.sort((a,b)=>b.s-a.s).map(x=>({s:x.s,pk:x.min,d:x.driver,b:"",p:x.stops!=null?(x.done||0)+"/"+x.stops:"",n:x.box?"Box truck group in Nash":"",f:0}));
+      const vs=e.list.sort((a,b)=>b.s-a.s).map(x=>Object.assign({s:x.s,pk:x.min,d:x.driver,b:"",p:x.stops!=null?(x.done||0)+"/"+x.stops:"",n:x.box?"Box truck group in Nash":"",f:0},x.jid?{j:x.jid}:{}));
       const old=slotVans(slots["x-"+id],vs.length);vs.forEach((v,i)=>{if(old[i]){v.b=old[i].b||"";v.n=old[i].n||v.n;v.f=old[i].f||0;["ar","ds","dsx"].forEach(k=>{if(old[i][k]!=null)v[k]=old[i][k]})}stampTimes(v,v.s,old[i]&&old[i].ns!=null?old[i].ns:(old[i]&&old[i].s?old[i].s:4),p.data.at)});if(p.detN)vs.forEach(v=>p.applyDet(e.store,e.code,v,vs.length===1));
       const xr={store:e.store,dsp:dspName,pt:e.pt,vans:vs.length,x:id};await save(xr,vs,"nash");n++;msg.textContent="Saving... "+n}
     if(p.complete)for(const id of p.exOld){if(!p.ex[id]){await db.doc("days/"+p.day+"/extras/"+id).delete();await db.doc("days/"+p.day+"/slots/x-"+id).delete()}}
@@ -1288,7 +1289,7 @@ async function applySheet(sp,day,std){const doc={title:sp.title,file:sp.file,she
 /* ---------- Fetch from Nash (site version, Foxdrop Fetch extension) ----------
    The extension reads the route rows on the agent's own open Nash screen, the same way the Board Sync bookmark does.
    No API and nothing runs by itself: only when someone presses Fetch from Nash. */
-const FX_EXT_VER="1.9.0";
+const FX_EXT_VER="2.0.0";
 function extVer(){return document.documentElement.getAttribute("data-fx-fetch")||""}
 function verLess(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)<(y[i]||0)}return false}
 const IS_EDGE=/Edg\//.test(navigator.userAgent),EXT_PAGE=IS_EDGE?"edge://extensions":"chrome://extensions",BROWSER=IS_EDGE?"Edge":"Chrome";
@@ -1373,8 +1374,30 @@ async function autoApply(r){autoLast={at:Date.now(),pt:ptNow().min,ok:!!(r&&r.ok
   const pl=planNash(data);pl.quiet=true;pl.auto=true;const m={textContent:""};
   await applyNash(pl,m);
   try{await db.doc("days/"+data.day+"/meta/fetcher").set({dev:DEV,by:me||"",at:new Date().toISOString(),every:autoMin()})}catch(e){}
-  autoLast.msg=data.r.length+(data.total&&data.total>=data.r.length?" of "+data.total:"")+" routes read, "+(pl.changedVans?pl.changedVans+" vans changed":"no changes")+(Array.isArray(data.hp)&&data.hp[0]?". "+(data.hp[1]+1)+" of "+(data.hp[0]+1)+" Nash tabs reading, route details "+data.hp[2]+"% up to date":"")+(Array.isArray(data.hp)&&data.hp[3]?". "+data.hp[3]+" page"+(data.hp[3]>1?"s":"")+" of finished routes skipped (unchanged)":"");drawAutoSt();
-  logRead({ok:1,n:data.r.length,tot:data.total||0,c:data.complete?1:0,ch:pl.changedVans||0,ev:String(data.build||"").replace(/^ext-|-auto$/g,""),hp:Array.isArray(data.hp)?data.hp.join("/"):""})}
+  autoLast.msg=data.r.length+(data.total&&data.total>=data.r.length?" of "+data.total:"")+" routes read, "+(pl.changedVans?pl.changedVans+" vans changed":"no changes")+(Array.isArray(data.hp)&&data.hp[0]?". "+(data.hp[1]+1)+" of "+(data.hp[0]+1)+" Nash tabs reading, route details "+data.hp[2]+"% up to date":"")+(Array.isArray(data.hp)&&data.hp[3]?". "+data.hp[3]+" page"+(data.hp[3]>1?"s":"")+" of finished routes skipped (unchanged)":"")+tmText(data.tm);drawAutoSt();
+  logRead({ok:1,n:data.r.length,tot:data.total||0,c:data.complete?1:0,ch:pl.changedVans||0,ev:String(data.build||"").replace(/^ext-|-auto$/g,""),hp:Array.isArray(data.hp)?data.hp.join("/"):"",ms:data.tm&&data.tm.all||0,md:data.tm&&data.tm.mode||""});if(data.complete)setTimeout(()=>{try{accCheck(data)}catch(e){logErr("accuracy check: "+e.message)}},3000)}
+function tmText(tm){if(!tm||!tm.all)return "";return ". Read took "+(tm.all/1000).toFixed(1)+" s ("+(tm.mode==="cap"?"from Nash's own data":tm.mode==="mixed"?"Nash data, then screen":"read off the screen")+")"+(ACC&&ACC.day===$("day").value&&ACC.n?". Board matches Nash on "+ACC.ok+" of "+ACC.n+" routes":"")}
+/* Board vs Nash: after every full read, each Nash route is looked up on the board by its route id and its step, driver and stops compared.
+   The last result is kept in days/<day>/meta/acc and shown in the Day review. */
+let ACC=null,accSig="",accAt=0;
+function accCheck(data){if(!plan||data.day!==$("day").value)return;
+  const R=data.r.map(a=>({store:String(a[0]),code:a[1],min:+a[2],status:a[3],done:a[4],stops:a[5],driver:a[6]||"",jid:/^job_[A-Za-z0-9]+$/.test(String(a[9]||""))?String(a[9]):"",s:stageOf(a[3])})).filter(x=>x.min>=0);
+  const onB={};rowsOf().forEach(r=>vansOf(r).forEach(v=>{if(v.j)onB[v.j]={r,v}}));
+  const by={},list=[],seen=new Set(),B=c=>by[c]=by[c]||{nash:0,ok:0,bad:0,miss:0,gone:0,nid:0};let ok=0,n=0;
+  R.forEach(x=>{const b=B(x.code);b.nash++;if(!x.jid){b.nid++;return}n++;seen.add(x.jid);const o=onB[x.jid];
+    if(!o){b.miss++;list.push({c:x.code,st:x.store,pt:x.min,d:x.driver,w:"in Nash ("+STAGES[x.s]+") but not on the board"});return}
+    const v=o.v,w=[];if(v.s!==x.s&&!(v.s===8&&x.s<=1))w.push("step "+STAGES[v.s]+", Nash "+STAGES[x.s]);
+    if(x.driver&&nrm(v.d)!==nrm(x.driver))w.push("driver "+(v.d||"none")+", Nash "+x.driver);
+    if(x.stops!=null&&String(v.p||"")!==(x.done||0)+"/"+x.stops)w.push("stops "+(v.p||"none")+", Nash "+(x.done||0)+"/"+x.stops);
+    if(w.length){b.bad++;list.push({c:x.code,st:o.r.store,pt:o.r.pt,d:v.d||x.driver||"",w:w.join("; ")})}else{b.ok++;ok++}});
+  Object.keys(onB).forEach(j=>{if(seen.has(j))return;const o=onB[j];if(o.v.s===0||o.v.s===7||o.v.s===8)return;const c=codeOf(o.r.dsp);B(c).gone++;list.push({c,st:o.r.store,pt:o.r.pt,d:o.v.d||"",w:"on the board as "+STAGES[o.v.s]+" but not in Nash's list"})});
+  list.sort((a,b)=>String(a.c).localeCompare(String(b.c))||a.pt-b.pt||String(a.st).localeCompare(String(b.st)));
+  ACC={day:data.day,at:data.at,n,ok,by,list:list.slice(0,120),more:Math.max(0,list.length-120)};
+  const sig=JSON.stringify([n,ok,list]);if(!db||!writable||(sig===accSig&&Date.now()-accAt<600000))return;accSig=sig;accAt=Date.now();
+  db.doc("days/"+data.day+"/meta/acc").set(Object.assign({by_:me||""},ACC)).catch(()=>{})}
+window.__acc=()=>ACC;window.__accCheck=d=>{accSig="";accCheck(d);return ACC};
+function dspOfCode(c){const r=rowsOf().find(r=>codeOf(r.dsp)===c);if(r)return r.dsp;const d=DSPS.find(d=>d[0]===c);return d?d[1]:String(c||"")}
+function accLoad(day){return new Promise(res=>{if(ACC&&ACC.day===day)return res(ACC);try{db.doc("days/"+day+"/meta/acc").get().then(d=>res(d.exists?d.data():null),()=>res(null))}catch(e){res(null)}})}
 /* one small record per auto read, an hour to a document, so the day can be reviewed afterwards (gaps, failures, partial reads) */
 async function logRead(e){try{if(!db||!writable)return;const t=ptNow(),day=$("day").value;if(day!==t.day)return;const sec=Math.floor(Date.now()/1000)%60,key="s"+(t.min*60+sec);
   const ref=db.doc("days/"+day+"/log/h"+String(Math.floor(t.min/60)).padStart(2,"0"));const v=Object.assign({t:t.min},e);
@@ -1693,7 +1716,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1209.2130",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1210.0900",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
