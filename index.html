@@ -1397,7 +1397,7 @@ function accCheck(data){if(!plan||data.day!==$("day").value)return;
   db.doc("days/"+data.day+"/meta/acc").set(Object.assign({by_:me||""},ACC)).catch(()=>{})}
 window.__acc=()=>ACC;window.__accCheck=d=>{accSig="";accCheck(d);return ACC};
 function dspOfCode(c){const r=rowsOf().find(r=>codeOf(r.dsp)===c);if(r)return r.dsp;const d=DSPS.find(d=>d[0]===c);return d?d[1]:String(c||"")}
-function accLoad(day){return new Promise(res=>{if(ACC&&ACC.day===day)return res(ACC);try{db.doc("days/"+day+"/meta/acc").get().then(d=>res(d.exists?d.data():null),()=>res(null))}catch(e){res(null)}})}
+function accLoad(day){return new Promise(res=>{if(ACC&&ACC.day===day)return res(ACC);try{db.doc("days/"+day+"/meta/acc").get().then(d=>res(d.exists?Object.assign({},d.data(),{list:Array.isArray(d.data().list)?d.data().list:Object.values(d.data().list||{}),by:d.data().by||{}}):null),()=>res(null))}catch(e){res(null)}})}
 /* one small record per auto read, an hour to a document, so the day can be reviewed afterwards (gaps, failures, partial reads) */
 async function logRead(e){try{if(!db||!writable)return;const t=ptNow(),day=$("day").value;if(day!==t.day)return;const sec=Math.floor(Date.now()/1000)%60,key="s"+(t.min*60+sec);
   const ref=db.doc("days/"+day+"/log/h"+String(Math.floor(t.min/60)).padStart(2,"0"));const v=Object.assign({t:t.min},e);
@@ -1716,7 +1716,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1210.0930",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1210.0945",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
