@@ -584,7 +584,7 @@ const openEdit={},openLane={};
    has done nothing since, so the time runs on to now without reading the details again */
 function idleOf(v){if(!isToday()||v.la==null||v.s!==5)return null;const m=/^(\d+)\s*\//.exec(v.p||""),cur=m?+m[1]:null,still=v.dd!=null&&cur!=null&&cur===+v.dd;const ref=still||v.da==null?ptNow().min:v.da,g=ref-v.la;return g>=0?g:null}
 function zeroOf(r,v){if(!isToday()||v.s!==5)return false;const m=/^0\s*\//.exec(v.p||"");return !!m&&(v.da!=null?v.da:ptNow().min)-vanT(r,v)>=90}
-function vinfo(v,r){const bits=[];let remDue=false;if(v.rm){remDue=Date.parse(v.rm)<=Date.now();bits.push((remDue?"Reminder due: ":"Reminder "+clockOf(v.rm)+": ")+(v.rn||"follow up")+(v.rw&&v.rw!==me?" ("+v.rw+")":""))}const k=r?riskOf(r,v):null;if(k)bits.push("HIGH RISK: "+k.why+(k.pace?", pace "+k.pace:""));if(r&&zeroOf(r,v))bits.push("0 delivered");if(v.rt)bits.push(v.rt+" returned");{const bs=badStops(v);if(bs.length)bits.push("REASON NOT ACCEPTED: "+bs.map(x=>"#"+x.n+" "+x.t).join(", "))}if(v.fa)bits.push(v.fa+" failed");if(v.la!=null)bits.push("last stop "+(v.ls?"#"+v.ls+" ":"")+"at "+hm(v.la));const idle=idleOf(v);if(idle!=null&&idle>=30)bits.push("no movement "+idle+" min");
+function vinfo(v,r){const bits=[];let remDue=false;if(v.rm){remDue=Date.parse(v.rm)<=Date.now();bits.push((remDue?"Reminder due: ":"Reminder "+clockOf(v.rm)+": ")+(v.rn||"follow up")+(v.rw&&v.rw!==me?" ("+v.rw+")":""))}const k=r?riskOf(r,v):null;if(k)bits.push("HIGH RISK: "+k.why+(k.pace?", pace "+k.pace:""));if(r&&zeroOf(r,v))bits.push("0 delivered");if(lowStops(v))bits.push("ONLY "+v.ts+" STOP"+(v.ts>1?"S":"")+" (low stop route)");if(v.rt)bits.push(v.rt+" returned");{const bs=badStops(v);if(bs.length)bits.push("REASON NOT ACCEPTED: "+bs.map(x=>"#"+x.n+" "+x.t).join(", "))}if(v.fa)bits.push(v.fa+" failed");if(v.la!=null)bits.push("last stop "+(v.ls?"#"+v.ls+" ":"")+"at "+hm(v.la));const idle=idleOf(v);if(idle!=null&&idle>=30)bits.push("no movement "+idle+" min");
   return bits.length?'<div class="vinfo'+((idle!=null&&idle>=30)||k||remDue||(r&&zeroOf(r,v))?' late':'')+'" title="From Nash (Foxdrop Stops), read at '+(v.da!=null?hm(v.da):"?")+' PT">'+esc(bits.join(" · "))+'</div>':''}
 
 function nowWave(){if(!isToday())return null;const now=ptNow().min,ws=waves().map(w=>w[0]);return ws.find(t=>now<t+60)??null}
@@ -992,6 +992,8 @@ function stampTimes(v,s,was,at){if(s>=3&&s<=5){if(v.ar==null)v.ar=at}else if(s<3
 const dispMin=v=>v&&v.s===4&&v.ds!=null&&isToday()?Math.max(0,ptNow().min-v.ds):null;
 /* every package scanned (31/31) while Nash still says Dispensing: the driver should mark Pickup Complete and leave.
    v.sc = when the board first saw the load fully scanned; v.scx = it was already full when first seen (so "since before") */
+/* a route Nash created with very few stops (team rule: 2 to 10) */
+const lowStops=v=>!!v&&v.ts!=null&&v.ts>=1&&v.ts<=10;
 const scanFull=v=>{const m=/(\d+)\s*\/\s*(\d+)/.exec(v&&v.p||"");return !!m&&+m[2]>0&&+m[1]>=+m[2]};
 function scanStamp(v,o,at){if(v.s===4&&scanFull(v)){if(v.sc==null){v.sc=at;if(!(o&&o.s===4&&o.p&&!scanFull(o)))v.scx=1;else delete v.scx}}else{delete v.sc;delete v.scx}}
 const scanMin=v=>v&&v.s===4&&v.sc!=null&&isToday()?Math.max(0,ptNow().min-v.sc):null;
@@ -1003,7 +1005,7 @@ function dispMsg(r,v){const m=/(\d+)\s*\/\s*(\d+)/.exec(v.p||""),mins=dispMin(v)
   return"*"+who+(m?" ("+m[1]+"/"+m[2]+")":"")+"*\n"+tm+(v.sc!=null?"\nAll packages scanned "+(v.scx?"since before ":"since ")+hm(v.sc)+" PT"+(!v.scx&&isToday()?" ("+Math.max(0,ptNow().min-v.sc)+" min)":"")+", still at the store.":"")+"\nThe driver has completed scanning. Please advise the driver to mark \"Pickup Complete\" and depart. TY!"}
 function planNash(data){
   const day=$("day").value,complete=!!data.complete;
-  const routes=data.r.map(a=>({store:String(a[0]),code:a[1],min:+a[2],status:a[3],done:a[4],stops:a[5],driver:a[6]||"",box:!!a[7],bay:String(a[8]||"").trim(),jid:/^job_[A-Za-z0-9]+$/.test(String(a[9]||""))?String(a[9]):"",s:stageOf(a[3])})).filter(r=>r.min>=0);
+  const routes=data.r.map(a=>({store:String(a[0]),code:a[1],min:+a[2],status:a[3],done:a[4],stops:a[5],driver:a[6]||"",box:!!a[7],bay:String(a[8]||"").trim(),jid:/^job_[A-Za-z0-9]+$/.test(String(a[9]||""))?String(a[9]):"",n:a[10]===""||a[10]==null||isNaN(+a[10])?null:+a[10],s:stageOf(a[3])})).filter(r=>r.min>=0);
   const groups={};routes.forEach(r=>{const k=r.store+"|"+waveMin(r.min);(groups[k]=groups[k]||[]).push(r)});
   const rows=rowsOf().filter(r=>!(r.x&&String(r.x).startsWith("nash-")));
   const slotsBy={};rows.forEach(r=>{const k=r.store+"|"+waveMin(r.pt);(slotsBy[k]=slotsBy[k]||[]).push(r)});
@@ -1024,7 +1026,7 @@ function planNash(data){
     if(x.bay){const nb=x.bay.replace(/^#/,"");if(v.b!==nb){v.b=nb;v.bn=1}}if(!v.d&&x.driver)v.d=x.driver;if(x.total&&!LISTP.has(v))v.p=x.done+"/"+x.total;if(x.ld!=null)v.dd=x.ld;else delete v.dd;v.rt=x.returned;v.fa=x.failed;v.la=x.last;v.ls=x.lastStop;if(x.ret.length)v.rl=x.ret.slice(0,40);else delete v.rl;v.da=x.at!=null?x.at:(v.da!=null?v.da:data.d.at)};
   const updates=[];let changedVans=0,kept=0;
   rows.forEach(r=>{const id=slotId(r),old=vansOf(r),srv=serverSlots[id],manualAt=srv&&srv.src!=="nash"&&srv.at?ptMinOf(srv.at):null,newer=(manualAt!=null&&manualAt>data.at)||(srv&&srv.na!=null&&+srv.na>data.at),got=(take[id]||[]).slice().sort((a,b)=>b.s-a.s),nv=old.map(v=>Object.assign({},v)),used=new Array(nv.length).fill(false);
-    const fill=(i,x)=>{used[i]=true;if(nv[i].wc)delete nv[i].wc;if(x.jid&&nv[i].j!==x.jid){if(nv[i].j&&nv[i].bn){nv[i].b="";delete nv[i].bn}nv[i].j=x.jid}const hand=nv[i].hs!=null&&nv[i].hs===nv[i].s;nv[i].ns=x.s;if(waveMin(x.min)!==waveMin(r.pt))nv[i].mv=x.min;else if(nv[i].mv!=null)delete nv[i].mv;const was=old[i]&&old[i].ns!=null?old[i].ns:4; /* never read from Nash before: a van already dispensing gets "at least since" */if(x.s<nv[i].s&&x.s!==7&&(newer||hand)){kept++}else{nv[i].s=x.s;if(nv[i].hs!=null)nv[i].hs=null}stampTimes(nv[i],x.s,was,data.at);if(x.min>=0&&nv[i].pk!==x.min)nv[i].pk=x.min;if(x.driver)nv[i].d=x.driver;if(x.bay&&nv[i].b!==x.bay){nv[i].b=x.bay;nv[i].bn=1}if(x.stops!=null){nv[i].p=(x.done||0)+"/"+x.stops;LISTP.add(nv[i])}scanStamp(nv[i],old[i],data.at);if(x.box&&!/box truck/i.test(nv[i].n))nv[i].n=(nv[i].n?nv[i].n+" · ":"")+"Box truck group in Nash";const rc=codeOf(r.dsp);if(x.code!==rc&&!/created under/i.test(nv[i].n))nv[i].n=(nv[i].n?nv[i].n+" · ":"")+"Created under "+x.code+" in Nash"};
+    const fill=(i,x)=>{used[i]=true;if(nv[i].wc)delete nv[i].wc;if(x.jid&&nv[i].j!==x.jid){if(nv[i].j&&nv[i].bn){nv[i].b="";delete nv[i].bn}nv[i].j=x.jid}const hand=nv[i].hs!=null&&nv[i].hs===nv[i].s;nv[i].ns=x.s;if(waveMin(x.min)!==waveMin(r.pt))nv[i].mv=x.min;else if(nv[i].mv!=null)delete nv[i].mv;const was=old[i]&&old[i].ns!=null?old[i].ns:4; /* never read from Nash before: a van already dispensing gets "at least since" */if(x.s<nv[i].s&&x.s!==7&&(newer||hand)){kept++}else{nv[i].s=x.s;if(nv[i].hs!=null)nv[i].hs=null}stampTimes(nv[i],x.s,was,data.at);if(x.min>=0&&nv[i].pk!==x.min)nv[i].pk=x.min;if(x.driver)nv[i].d=x.driver;if(x.bay&&nv[i].b!==x.bay){nv[i].b=x.bay;nv[i].bn=1}if(x.stops!=null){nv[i].p=(x.done||0)+"/"+x.stops;LISTP.add(nv[i])}scanStamp(nv[i],old[i],data.at);if(x.n!=null&&nv[i].ts!==x.n)nv[i].ts=x.n;if(x.box&&!/box truck/i.test(nv[i].n))nv[i].n=(nv[i].n?nv[i].n+" · ":"")+"Box truck group in Nash";const rc=codeOf(r.dsp);if(x.code!==rc&&!/created under/i.test(nv[i].n))nv[i].n=(nv[i].n?nv[i].n+" · ":"")+"Created under "+x.code+" in Nash"};
     const rest=[];got.forEach(x=>{const k=nrm(x.driver);const i=k?nv.findIndex((v,j)=>!used[j]&&nrm(v.d)===k):-1;if(i>=0)fill(i,x);else rest.push(x)});
     rest.forEach(x=>{const i=used.indexOf(false);if(i>=0)fill(i,x)});
     if(complete)nv.forEach((v,i)=>{if(!used[i]&&v.s!==7&&v.s!==8&&!newer&&!(v.hs!=null&&v.hs===v.s)){v.s=0;v.p="";delete v.mv}});
@@ -1044,7 +1046,7 @@ async function applyNash(p,msg){nashApplyAt=p.data.at;
     const exIds=Object.keys(p.ex);
     for(const id of exIds){const e=p.ex[id],pr=rowsOf().find(r=>r.store===e.store&&!r.x)||{},dspName=(rowsOf().find(r=>codeOf(r.dsp)===e.code)||{}).dsp||e.code;
       const xo=extras[id];if(!xo||xo.dsp!==dspName||+xo.pt!==e.pt||+xo.vans!==e.list.length||xo.store!==e.store)await db.doc("days/"+p.day+"/extras/"+id).set({store:e.store,city:pr.city||"",state:pr.state||"",dsp:dspName,pt:e.pt,vans:e.list.length,hrs:pr.hrs||"",by:me||uid||"",at:new Date().toISOString(),src:"nash"});
-      const vs=e.list.sort((a,b)=>b.s-a.s).map(x=>Object.assign({s:x.s,pk:x.min,d:x.driver,b:x.bay||"",bn:x.bay?1:0,p:x.stops!=null?(x.done||0)+"/"+x.stops:"",n:x.box?"Box truck group in Nash":"",f:0},x.jid?{j:x.jid}:{}));
+      const vs=e.list.sort((a,b)=>b.s-a.s).map(x=>Object.assign({s:x.s,pk:x.min,d:x.driver,b:x.bay||"",bn:x.bay?1:0,p:x.stops!=null?(x.done||0)+"/"+x.stops:"",n:x.box?"Box truck group in Nash":"",f:0},x.jid?{j:x.jid}:{},x.n!=null?{ts:x.n}:{}));
       const old0=slotVans(slots["x-"+id],vs.length),oldBy=j=>j?old0.find(o=>o&&o.j===j):null;vs.forEach((v,i)=>{const o=oldBy(v.j)||(!old0.some(q=>q&&q.j)?old0[i]:null);if(o){if(!v.b&&o.b&&!o.bn){v.b=o.b;v.bn=0}v.n=o.n||v.n;v.f=o.f||0;["ar","ds","dsx"].forEach(k=>{if(o[k]!=null)v[k]=o[k]})}if(!v.bn)delete v.bn;stampTimes(v,v.s,o&&o.ns!=null?o.ns:(o&&o.s?o.s:4),p.data.at);if(o&&o.sc!=null){v.sc=o.sc;if(o.scx)v.scx=1}scanStamp(v,o,p.data.at)});if(p.detN)vs.forEach(v=>p.applyDet(e.store,e.code,v,vs.length===1));
       const xr={store:e.store,dsp:dspName,pt:e.pt,vans:vs.length,x:id};await save(xr,vs,"nash");n++;msg.textContent="Saving... "+n}
     if(p.complete)for(const id of p.exOld){if(!p.ex[id]){await db.doc("days/"+p.day+"/extras/"+id).delete();await db.doc("days/"+p.day+"/slots/x-"+id).delete()}}
@@ -1306,7 +1308,7 @@ async function applySheet(sp,day,std){const doc={title:sp.title,file:sp.file,she
 /* ---------- Fetch from Nash (site version, Foxdrop Fetch extension) ----------
    The extension reads the route rows on the agent's own open Nash screen, the same way the Board Sync bookmark does.
    No API and nothing runs by itself: only when someone presses Fetch from Nash. */
-const FX_EXT_VER="2.0.2";
+const FX_EXT_VER="2.0.3";
 function extVer(){return document.documentElement.getAttribute("data-fx-fetch")||""}
 function verLess(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)<(y[i]||0)}return false}
 const IS_EDGE=/Edg\//.test(navigator.userAgent),EXT_PAGE=IS_EDGE?"edge://extensions":"chrome://extensions",BROWSER=IS_EDGE?"Edge":"Chrome";
@@ -1630,6 +1632,14 @@ function incidents(){const out=[];if(!plan||!isToday())return out;const now=ptNo
     if(zeroOf(r,v))add(Object.assign({},base,{key:"zero|"+id+"|"+i,chat:"dsp",due:now,title:who+": departed, 0 deliveries ("+v.p+")",why:"A driver who departed but has not started delivering gets a check-in message.",msg:sn(r.dsp)+" - "+r.store+" - "+(v.d||"driver?")+" departed but hasn't completed any delivery yet ("+v.p+"). Just checking if everything is alright or if the driver needs any help from our side."}));
     const k=riskOf(r,v);if(k)(RK[d]=RK[d]||[]).push({id:id+"#"+i,line:r.store+" - "+(v.d||r.city)+" - "+v.p+" ("+k.why+(k.pace?", pace "+k.pace:"")+")"});
     if(v.d&&![6,7,8].includes(v.s)){const du=dupOf(r,i);if(du)add(Object.assign({},base,{key:"dup|"+nrm(v.d)+"|"+id+"|"+i,chat:"dsp",due:now,title:who+": driver on two routes",why:"No driver on two routes: flag it and ask the DSP to assign someone else.",msg:sn(r.dsp)+" - "+r.store+" - "+(v.d||"driver?")+" ("+hm(r.pt)+") is also assigned to "+du+". A driver cannot run two routes. Please assign a different driver to one of them. Thank you."}))}})));
+  /* low stop routes (team rule, Soma / Sahil / Dipayan, Dec): a route created with 2 to 10 stops is posted for visibility in the internal chat,
+     a lead decides to take it or wait; if waiting, the DSP is asked not to assign a driver yet */
+  {const LG={};waves().forEach(([,list])=>list.forEach(r=>vansOf(r).forEach((v,i)=>{if(!lowStops(v)||v.s<1||v.s>3)return;const t=vanT(r,v),d=sn(r.dsp),id=slotId(r),who=r.store+(r.vans>1?" van "+(i+1):"")+" · "+(v.d||r.city);
+      add({id,i,t,dsp:d,key:"low|"+(v.j||id+"#"+i),chat:"internal",due:now,title:who+": created with only "+v.ts+" stop"+(v.ts>1?"s":""),why:"Low stop routes (2 to 10 stops) are posted for visibility in the internal chat first; a lead decides whether to take it or wait for a bigger route.",
+        msg:"For visibility - "+d+" | Route "+r.store+" - "+(v.d||"no driver yet")+" has only "+v.ts+" stop"+(v.ts>1?"s":"")+"."});
+      const k=t+"|"+r.dsp+"|"+r.store;(LG[k]=LG[k]||{t,r,d,L:[]}).L.push(v)})));
+    Object.keys(LG).forEach(k=>{const g=LG[k],n=g.L.length;add({id:slotId(g.r),i:0,t:g.t,dsp:g.d,key:"lowd|"+g.L.map(v=>v.j||"").sort().join("."),chat:"dsp",due:now,title:g.d+" "+hm(g.t)+": "+g.r.store+" - "+n+" low stop route"+(n>1?"s":"")+" ("+g.L.map(v=>v.ts).join(", ")+" stops), hold assignment",why:"Send this only if the lead decides to wait for a bigger route. If no other trips are coming (low volume day), tell the DSP instead: please have the driver take it, Walmart has asked us to take whatever is created today.",
+      msg:"Team, for awareness - "+g.r.store+" ("+n+") route"+(n>1?"s have":" has")+" only a few stops. Please do not assign drivers to these routes yet. We will advise once a new route is created for assignment. ty!"})})}
   /* extra trips: a route Nash created that is not on the dispense sheet (or more vans than the sheet has) is posted as soon as it shows.
      One post per DSP and dispense time with the full current list; another extra on it makes a new post */
   {const XG={};waves().forEach(([t,list])=>list.forEach(r=>{if(!r.x)return;const live=vansOf(r).filter(v=>v.s!==7&&v.s!==8).length;if(!live)return;const k=t+"|"+r.dsp;(XG[k]=XG[k]||{t,dsp:r.dsp,L:[]}).L.push({r,n:live})}));
@@ -1736,7 +1746,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1210.1115",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1210.1200",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
