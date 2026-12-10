@@ -453,7 +453,7 @@ const prog=r=>r.pg||progOf()[r.store]||PROG_EXC[r.store+"|"+r.pt]||(r.pt>=660?"I
 const ptNow=()=>{try{const p=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).formatToParts(new Date());const o={};p.forEach(x=>o[x.type]=x.value);return{day:o.year+"-"+o.month+"-"+o.day,min:(+o.hour%24)*60+ +o.minute}}catch(e){const d=new Date();return{day:d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"),min:d.getHours()*60+d.getMinutes()}}};
 const tRel=(t,now)=>{const d=now-t,a=Math.abs(d),h=Math.floor(a/60),m=a%60;return "T"+(d<0?"-":"+")+(h?h+"hr"+(m?" ":""):"")+(m||!h?m+"min":"")};
 let db=null,user=null,uid=null,canPlan=false,writable=true;
-let plan=null,slots={},extras={},cover={},mine=[],wave="all",unsubs=[],timer=null;
+let AGX={};let plan=null,slots={},extras={},cover={},mine=[],wave="all",unsubs=[],timer=null;
 const PLAN_SEED={title:"",rows:[]};
 const AGENTS0=["Amit","Harshil","Anoushka","Dipayan","Pritha","Soma","Rishabh","Francina","Roopanjana","Kaustubh","Vikram","Aman","Anirudh"];
 let team=AGENTS0.slice(),me="";try{me=localStorage.getItem("fx-agent")||""}catch(e){}
@@ -543,6 +543,24 @@ function draw(){trackChanges();if(plan&&sumMode){DUP=dupMap();drawWaves();setHTM
 const NASHGRP=[["time","group by time"],["dsp","group by DSP"],["off","no groups"]];
 function nashGrp(){let v="time";try{v=localStorage.getItem("fx-nashgrp")||"time"}catch(e){}return NASHGRP.some(x=>x[0]===v)?v:"time"}
 function drawNashGrp(){const b=$("b-nashgrp");if(b)b.textContent="Nash tabs: "+NASHGRP.find(x=>x[0]===nashGrp())[1]}
+/* each agent's computer says whether Foxdrop Fetch is on it (days/<day>/agents), so a lead sees who still needs it */
+let agSig="",agAt=0;
+function agentPing(){try{if(!db||!writable||!me||!isToday())return;const ev=extVer()||"",sig=me+"|"+ev;if(sig===agSig&&Date.now()-agAt<1800000)return;agSig=sig;agAt=Date.now();
+  db.doc("days/"+$("day").value+"/agents/"+akey(me)).set({agent:me,ev,at:new Date().toISOString(),br:(navigator.userAgent.match(/(Edg|Chrome|Firefox|Safari)\/[\d.]+/)||[""])[0]}).catch(()=>{})}catch(e){}}
+setInterval(agentPing,600000);window.__agx=()=>AGX;window.__agentPing=()=>{agSig="";agentPing()};
+/* Open in Nash without Foxdrop Fetch on this computer: Nash keeps no filter in its address, so say so and offer the setup
+   (or open Nash anyway with what to tick by hand) instead of silently opening every DSP and time */
+document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest('a[href*="#fxlane="]');if(!a)return;const v=extVer();if(v&&!verLess(v,"1.7.1"))return;
+  let skip=false;try{skip=localStorage.getItem("fx-nolanewarn")==="1"}catch(x){}if(skip&&!v)return;e.preventDefault();
+  let spec={};try{spec=JSON.parse(decodeURIComponent(a.href.split("#fxlane=")[1]||""))}catch(x){}
+  const what=(spec.d?esc(spec.s)+" at "+esc(spec.w):"the "+esc(spec.w||"")+" routes");
+  showDlg(v?"Update Foxdrop Fetch for Nash filters":"Open in Nash: no filter on this computer",
+   '<p>Nash does not keep filters in its link. The filter that shows only '+what+' is applied by <b>Foxdrop Fetch</b>, '+(v?'and the version on this computer ('+esc(v)+') is too old for it.':'which is not set up on this computer, so Nash would open with every DSP and time.')+'</p>'+
+   '<p><button class="btn pri" id="ln-setup">'+(v?"Update Foxdrop Fetch":"Set up Foxdrop Fetch (2 minutes, once)")+'</button> <button class="btn" id="ln-open">Open Nash anyway</button></p>'+
+   '<p class="muted">Without it, in Nash open <b>Filters</b>'+(spec.d?', tick Provider <b>Fox-Drop - '+esc(spec.s)+'</b>,':'')+' and look at Pickup Time <b>'+esc(String(spec.w||"").replace(/ PT$/,""))+'</b>.</p>'+
+   (v?'':'<p><label><input type="checkbox" id="ln-skip"> Do not ask again on this computer</label></p>'));
+  const keep=()=>{const c=$("ln-skip");if(c&&c.checked){try{localStorage.setItem("fx-nolanewarn","1")}catch(x){}}};
+  $("ln-setup").onclick=()=>{keep();openFetchSetup(!!v)};$("ln-open").onclick=()=>{keep();window.open(a.href,"_blank","noopener");$("dlg").close()}},true);
 function nashLane(t,wnm,d){const w=(/PT/.test(wnm)?wnm:wnm+" PT"),g=nashGrp(),spec=d?{t,w,s:sn(d),c:codeOf(d),n:[sn(d),d],d:1,g}:{t,w,s:"All DSPs",g};return"https://portal.usenash.com/roadrunner/workspace#fxlane="+encodeURIComponent(JSON.stringify(spec))}
 function dupOf(r,i){for(const k in DUP){const o=DUP[k].filter(x=>!(x.r===r&&x.i===i));if(o.length<DUP[k].length)return o.map(x=>x.r.store+" "+hm(x.r.pt)).join(", ")}return""}
 /* Table view: one row per van, one block of rows per store. Same inputs and buttons as the cards, so everything else works the same. */
@@ -630,7 +648,7 @@ function drawWho(){const el=$("who");if(!el)return;if(!plan){el.textContent="";r
   const by={};Object.keys(cover).forEach(d=>cover[d].forEach(a=>(by[a]=by[a]||[]).push(sn(d))));
   const free=allDsps().map(x=>x[0]).filter(d=>!(cover[d]||[]).length).map(sn);
   const ppl=Object.keys(by).sort((a,b)=>team.indexOf(a)-team.indexOf(b));
-  setHTML(el,(ppl.length?"On today: "+ppl.map(a=>"<b>"+esc(a===me?a+" (you)":a)+"</b> "+esc(by[a].join(", "))).join(" · "):"Nobody has picked DSPs yet today.")+(free.length?' · <span class="gap">Nobody has: '+esc(free.join(", "))+'</span> <button class="sbtn" id="who-assign">Assign</button>':' · Every DSP is covered.'))}
+  setHTML(el,(ppl.length?"On today: "+ppl.map(a=>"<b>"+esc(a===me?a+" (you)":a)+"</b> "+esc(by[a].join(", "))+(AGX[a]&&!AGX[a].ev?' <span class="gap" title="Foxdrop Fetch is not on '+esc(a)+'\'s computer, so Open in Nash shows all DSPs and times there. Set it up from More, Set up Fetch from Nash.">(no Fetch)</span>':"")).join(" · "):"Nobody has picked DSPs yet today.")+(free.length?' · <span class="gap">Nobody has: '+esc(free.join(", "))+'</span> <button class="sbtn" id="who-assign">Assign</button>':' · Every DSP is covered.'))}
 function byline(id){const s=slots[id];if(!s||!s.by||/^[a-z0-9_-]{16,}$/i.test(s.by))return"";const t=s.at?new Date(s.at):null;let when="";try{when=t?t.toLocaleTimeString("en-US",{timeZone:"America/Los_Angeles",hour:"numeric",minute:"2-digit"}):""}catch(e){}
   return'<div class="byline">'+(s.src==="nash"?"Updated from Nash by ":"Last change by ")+esc(s.by)+(when?" · "+esc(when)+" PT":"")+'</div>'}
 
@@ -1426,7 +1444,7 @@ window.addEventListener("message",async e=>{if(e.source!==window||!e.data)return
   const r=e.data.fxFetchReply;if(r&&r.type==="auto")autoApply(r.r);if(r&&r.type==="auto-set"&&!r.ok&&r.msg){autoLast={at:Date.now(),pt:ptNow().min,ok:false,msg:r.msg};drawAutoSt()}});
 setTimeout(()=>{if(window.FX_HOSTED&&autoMin()&&extVer()&&!verLess(extVer(),"1.1.0"))window.postMessage({fxFetch:"auto",on:true,minutes:autoMin(),readers:readersN()},location.origin)},1500);
 $("b-autof").onclick=()=>{const d=document.querySelector("details.more");if(d)d.open=false;openNash("",false)};
-drawFetchLabel();let extSeen=extVer();try{new MutationObserver(()=>{drawFetchLabel();try{drawStart()}catch(e){}const v=extVer();if(v&&v!==extSeen){extSeen=v;if(window.FX_HOSTED&&autoMin()&&!verLess(v,"1.1.0"))setTimeout(()=>window.postMessage({fxFetch:"auto",on:true,minutes:autoMin(),readers:readersN()},location.origin),800)}}).observe(document.documentElement,{attributes:true,attributeFilter:["data-fx-fetch"]})}catch(e){}
+drawFetchLabel();let extSeen=extVer();try{new MutationObserver(()=>{drawFetchLabel();try{drawStart()}catch(e){}const v=extVer();if(v&&v!==extSeen){extSeen=v;try{agentPing()}catch(e){}if(window.FX_HOSTED&&autoMin()&&!verLess(v,"1.1.0"))setTimeout(()=>window.postMessage({fxFetch:"auto",on:true,minutes:autoMin(),readers:readersN()},location.origin),800)}}).observe(document.documentElement,{attributes:true,attributeFilter:["data-fx-fetch"]})}catch(e){}
 
 /* a board left open across an update reloads itself to the new build, at a quiet moment (no dialog, no typing, no save running) */
 (function(){if(!window.FX_HOSTED)return;let want=null;
@@ -1441,6 +1459,7 @@ function listen(){unsubs.forEach(u=>u());unsubs=[];PREVS={};CHG={};slots={};serv
   unsubs.push(db.collection("days/"+day+"/extras").onSnapshot(s=>{extras={};s.docs.forEach(d=>extras[d.id]=d.data());drawChips();renderSoon()},()=>{}));
   dayPlan=null;usePlan();unsubs.push(db.doc("days/"+day+"/meta/plan").onSnapshot(s=>{dayPlan=s.exists?s.data():null;usePlan()},()=>{}));
   unsubs.push(db.doc("days/"+day+"/meta/nash").onSnapshot(s=>{nashMeta=s.exists?s.data():null;drawSync()},()=>{}));
+  unsubs.push(db.collection("days/"+day+"/agents").onSnapshot(s=>{AGX={};s.docs.forEach(d=>{const x=d.data();if(x&&x.agent)AGX[x.agent]=x});try{drawWho()}catch(e){}},()=>{}));setTimeout(agentPing,5000);
   let firstCover=true;unsubs.push(db.collection("days/"+day+"/cover").onSnapshot(s=>{cover={};s.docs.forEach(d=>{const x=d.data();if(x&&x.dsp&&x.agent)(cover[x.dsp]=cover[x.dsp]||[]).push(x.agent)});
     if(firstCover&&me){firstCover=false;const mineNow=Object.keys(cover).filter(d=>cover[d].includes(me));if(mineNow.length){mine=mineNow;store("fx-dsps",mine)}}
     drawChips();render();drawStart();drawWho();coverHook(s);if($("dlg").open&&$("dlg").dataset.kind==="assign"&&$("asg-box"))$("asg-box").innerHTML=assignHtml()},()=>{}));coverSeen=null;notes=[];notesFirst=true;drawNotes();notesListen(day);repListen(day)}
@@ -1746,7 +1765,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1210.1215",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1210.1230",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
