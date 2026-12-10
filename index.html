@@ -1016,10 +1016,10 @@ function planNash(data){
   pairs.sort((a,b)=>a.w-b.w).forEach(q=>{const t=take[slotId(q.r)]=take[slotId(q.r)]||[];const i=groups[q.k].indexOf(q.x);if(i<0||t.length>=q.r.vans)return;groups[q.k].splice(i,1);t.push(q.x)});
   const det={},dd=data.d&&Array.isArray(data.d.r)?data.d.r:[];dd.forEach(a=>{const x={store:String(a[0]),code:codeOf(a[1]),driver:a[2]||"",bay:a[3]||"",total:+a[4]||0,done:+a[5]||0,returned:+a[6]||0,failed:+a[7]||0,open:+a[8]||0,last:a[9]==null?null:+a[9],ret:Array.isArray(a[10])?a[10]:[],lastStop:a[11]==null?null:String(a[11]),at:a[12]==null?null:+a[12],ld:a[13]==null?null:+a[13],used:false};(det[x.store]=det[x.store]||[]).push(x)});
   const applyDet=(store,code,v,only)=>{const L=det[store]||[];let x=null;const k=nrm(v.d);if(k)x=L.find(y=>!y.used&&nrm(y.driver)===k);if(!x&&only){const c=L.filter(y=>!y.used&&y.code===code);if(c.length===1)x=c[0]}if(!x)return;x.used=true;
-    if(!v.b&&x.bay)v.b=x.bay.replace(/^#/,"");if(!v.d&&x.driver)v.d=x.driver;if(x.total&&!LISTP.has(v))v.p=x.done+"/"+x.total;if(x.ld!=null)v.dd=x.ld;else delete v.dd;v.rt=x.returned;v.fa=x.failed;v.la=x.last;v.ls=x.lastStop;if(x.ret.length)v.rl=x.ret.slice(0,40);else delete v.rl;v.da=x.at!=null?x.at:(v.da!=null?v.da:data.d.at)};
+    if(x.bay){const nb=x.bay.replace(/^#/,"");if(v.b!==nb){v.b=nb;v.bn=1}}if(!v.d&&x.driver)v.d=x.driver;if(x.total&&!LISTP.has(v))v.p=x.done+"/"+x.total;if(x.ld!=null)v.dd=x.ld;else delete v.dd;v.rt=x.returned;v.fa=x.failed;v.la=x.last;v.ls=x.lastStop;if(x.ret.length)v.rl=x.ret.slice(0,40);else delete v.rl;v.da=x.at!=null?x.at:(v.da!=null?v.da:data.d.at)};
   const updates=[];let changedVans=0,kept=0;
   rows.forEach(r=>{const id=slotId(r),old=vansOf(r),srv=serverSlots[id],manualAt=srv&&srv.src!=="nash"&&srv.at?ptMinOf(srv.at):null,newer=(manualAt!=null&&manualAt>data.at)||(srv&&srv.na!=null&&+srv.na>data.at),got=(take[id]||[]).slice().sort((a,b)=>b.s-a.s),nv=old.map(v=>Object.assign({},v)),used=new Array(nv.length).fill(false);
-    const fill=(i,x)=>{used[i]=true;if(nv[i].wc)delete nv[i].wc;if(x.jid&&nv[i].j!==x.jid)nv[i].j=x.jid;const hand=nv[i].hs!=null&&nv[i].hs===nv[i].s;nv[i].ns=x.s;if(waveMin(x.min)!==waveMin(r.pt))nv[i].mv=x.min;else if(nv[i].mv!=null)delete nv[i].mv;const was=old[i]&&old[i].ns!=null?old[i].ns:4; /* never read from Nash before: a van already dispensing gets "at least since" */if(x.s<nv[i].s&&x.s!==7&&(newer||hand)){kept++}else{nv[i].s=x.s;if(nv[i].hs!=null)nv[i].hs=null}stampTimes(nv[i],x.s,was,data.at);if(x.min>=0&&nv[i].pk!==x.min)nv[i].pk=x.min;if(x.driver)nv[i].d=x.driver;if(x.bay&&(!nv[i].b||nv[i].bn)){nv[i].b=x.bay;nv[i].bn=1}if(x.stops!=null){nv[i].p=(x.done||0)+"/"+x.stops;LISTP.add(nv[i])}if(x.box&&!/box truck/i.test(nv[i].n))nv[i].n=(nv[i].n?nv[i].n+" · ":"")+"Box truck group in Nash";const rc=codeOf(r.dsp);if(x.code!==rc&&!/created under/i.test(nv[i].n))nv[i].n=(nv[i].n?nv[i].n+" · ":"")+"Created under "+x.code+" in Nash"};
+    const fill=(i,x)=>{used[i]=true;if(nv[i].wc)delete nv[i].wc;if(x.jid&&nv[i].j!==x.jid){if(nv[i].j&&nv[i].bn){nv[i].b="";delete nv[i].bn}nv[i].j=x.jid}const hand=nv[i].hs!=null&&nv[i].hs===nv[i].s;nv[i].ns=x.s;if(waveMin(x.min)!==waveMin(r.pt))nv[i].mv=x.min;else if(nv[i].mv!=null)delete nv[i].mv;const was=old[i]&&old[i].ns!=null?old[i].ns:4; /* never read from Nash before: a van already dispensing gets "at least since" */if(x.s<nv[i].s&&x.s!==7&&(newer||hand)){kept++}else{nv[i].s=x.s;if(nv[i].hs!=null)nv[i].hs=null}stampTimes(nv[i],x.s,was,data.at);if(x.min>=0&&nv[i].pk!==x.min)nv[i].pk=x.min;if(x.driver)nv[i].d=x.driver;if(x.bay&&nv[i].b!==x.bay){nv[i].b=x.bay;nv[i].bn=1}if(x.stops!=null){nv[i].p=(x.done||0)+"/"+x.stops;LISTP.add(nv[i])}if(x.box&&!/box truck/i.test(nv[i].n))nv[i].n=(nv[i].n?nv[i].n+" · ":"")+"Box truck group in Nash";const rc=codeOf(r.dsp);if(x.code!==rc&&!/created under/i.test(nv[i].n))nv[i].n=(nv[i].n?nv[i].n+" · ":"")+"Created under "+x.code+" in Nash"};
     const rest=[];got.forEach(x=>{const k=nrm(x.driver);const i=k?nv.findIndex((v,j)=>!used[j]&&nrm(v.d)===k):-1;if(i>=0)fill(i,x);else rest.push(x)});
     rest.forEach(x=>{const i=used.indexOf(false);if(i>=0)fill(i,x)});
     if(complete)nv.forEach((v,i)=>{if(!used[i]&&v.s!==7&&v.s!==8&&!newer&&!(v.hs!=null&&v.hs===v.s)){v.s=0;v.p="";delete v.mv}});
@@ -1039,8 +1039,8 @@ async function applyNash(p,msg){nashApplyAt=p.data.at;
     const exIds=Object.keys(p.ex);
     for(const id of exIds){const e=p.ex[id],pr=rowsOf().find(r=>r.store===e.store&&!r.x)||{},dspName=(rowsOf().find(r=>codeOf(r.dsp)===e.code)||{}).dsp||e.code;
       const xo=extras[id];if(!xo||xo.dsp!==dspName||+xo.pt!==e.pt||+xo.vans!==e.list.length||xo.store!==e.store)await db.doc("days/"+p.day+"/extras/"+id).set({store:e.store,city:pr.city||"",state:pr.state||"",dsp:dspName,pt:e.pt,vans:e.list.length,hrs:pr.hrs||"",by:me||uid||"",at:new Date().toISOString(),src:"nash"});
-      const vs=e.list.sort((a,b)=>b.s-a.s).map(x=>Object.assign({s:x.s,pk:x.min,d:x.driver,b:"",p:x.stops!=null?(x.done||0)+"/"+x.stops:"",n:x.box?"Box truck group in Nash":"",f:0},x.jid?{j:x.jid}:{}));
-      const old=slotVans(slots["x-"+id],vs.length);vs.forEach((v,i)=>{if(old[i]){v.b=old[i].b||"";v.n=old[i].n||v.n;v.f=old[i].f||0;["ar","ds","dsx"].forEach(k=>{if(old[i][k]!=null)v[k]=old[i][k]})}stampTimes(v,v.s,old[i]&&old[i].ns!=null?old[i].ns:(old[i]&&old[i].s?old[i].s:4),p.data.at)});if(p.detN)vs.forEach(v=>p.applyDet(e.store,e.code,v,vs.length===1));
+      const vs=e.list.sort((a,b)=>b.s-a.s).map(x=>Object.assign({s:x.s,pk:x.min,d:x.driver,b:x.bay||"",bn:x.bay?1:0,p:x.stops!=null?(x.done||0)+"/"+x.stops:"",n:x.box?"Box truck group in Nash":"",f:0},x.jid?{j:x.jid}:{}));
+      const old0=slotVans(slots["x-"+id],vs.length),oldBy=j=>j?old0.find(o=>o&&o.j===j):null;vs.forEach((v,i)=>{const o=oldBy(v.j)||(!old0.some(q=>q&&q.j)?old0[i]:null);if(o){if(!v.b&&o.b&&!o.bn){v.b=o.b;v.bn=0}v.n=o.n||v.n;v.f=o.f||0;["ar","ds","dsx"].forEach(k=>{if(o[k]!=null)v[k]=o[k]})}if(!v.bn)delete v.bn;stampTimes(v,v.s,o&&o.ns!=null?o.ns:(o&&o.s?o.s:4),p.data.at)});if(p.detN)vs.forEach(v=>p.applyDet(e.store,e.code,v,vs.length===1));
       const xr={store:e.store,dsp:dspName,pt:e.pt,vans:vs.length,x:id};await save(xr,vs,"nash");n++;msg.textContent="Saving... "+n}
     if(p.complete)for(const id of p.exOld){if(!p.ex[id]){await db.doc("days/"+p.day+"/extras/"+id).delete();await db.doc("days/"+p.day+"/slots/x-"+id).delete()}}
     for(let i=0;i<p.updates.length;i+=6){await Promise.all(p.updates.slice(i,i+6).map(([r,v])=>save(r,v,"nash")));n+=Math.min(6,p.updates.length-i);msg.textContent="Saving... "+n}
@@ -1301,7 +1301,7 @@ async function applySheet(sp,day,std){const doc={title:sp.title,file:sp.file,she
 /* ---------- Fetch from Nash (site version, Foxdrop Fetch extension) ----------
    The extension reads the route rows on the agent's own open Nash screen, the same way the Board Sync bookmark does.
    No API and nothing runs by itself: only when someone presses Fetch from Nash. */
-const FX_EXT_VER="2.0.1";
+const FX_EXT_VER="2.0.2";
 function extVer(){return document.documentElement.getAttribute("data-fx-fetch")||""}
 function verLess(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)<(y[i]||0)}return false}
 const IS_EDGE=/Edg\//.test(navigator.userAgent),EXT_PAGE=IS_EDGE?"edge://extensions":"chrome://extensions",BROWSER=IS_EDGE?"Edge":"Chrome";
@@ -1729,7 +1729,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1210.1000",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1210.1030",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
