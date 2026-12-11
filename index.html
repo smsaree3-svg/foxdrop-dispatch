@@ -831,10 +831,12 @@ function waOpen(t){t=String(t||"").trim();if(!t)return;try{navigator.clipboard.w
   if(!WAG||!WAG.code){waPicker(t);return}
   const nm=esc(WAG.name||"the team group"),mode=waMode();
   const sent=m=>{waGo(waGroupUrl(m));showDlg("Send to "+(WAG.name||"the WhatsApp group"),'<p class="ok"><b>Copied.</b> '+nm+' is opening in '+(m==="web"?"WhatsApp Web":"WhatsApp")+'.</p><p style="font-size:1.1em">In the group, click the message box, press <b>Ctrl+V</b>, then <b>Enter</b>.</p>'+
-    '<p><button class="btn" id="wa-again">Open the group again</button> <button class="btn" id="wa-sw">Use '+(m==="web"?"the WhatsApp app":"WhatsApp Web")+' instead</button> <button class="btn" id="wa-other">Send to a different chat</button></p><pre class="copy" style="max-height:160px;overflow:auto">'+esc(t)+'</pre>');
-    $("wa-again").onclick=()=>waGo(waGroupUrl(m));$("wa-sw").onclick=()=>{const n=m==="web"?"app":"web";try{localStorage.setItem("fx-wamode",n)}catch(e){}sent(n)};$("wa-other").onclick=()=>{$("dlg").close();waPicker(t)}};
+    '<p><button class="btn" id="wa-again">Open the group again</button> <button class="btn" id="wa-sw">Use '+(m==="web"?"the WhatsApp app":"WhatsApp Web")+' instead</button> <button class="btn" id="wa-other">Send to a different chat</button></p><p class="muted">WhatsApp does not let any link type into a group, so the paste is needed here. If you prefer the message already typed in, <button class="sbtn" id="wa-pick">use the chat list instead</button>: WhatsApp opens its chat list with the text in it, you click '+nm+' and press Enter.</p><pre class="copy" style="max-height:160px;overflow:auto">'+esc(t)+'</pre>');
+    $("wa-again").onclick=()=>waGo(waGroupUrl(m));$("wa-sw").onclick=()=>{const n=m==="web"?"app":"web";try{localStorage.setItem("fx-wamode",n)}catch(e){}sent(n)};$("wa-other").onclick=()=>{$("dlg").close();waPicker(t)};$("wa-pick").onclick=()=>{try{localStorage.setItem("fx-wamode","pick")}catch(e){}$("dlg").close();waPicker(t)}};
+  if(mode==="pick"){waPicker(t);return}
   if(mode){sent(mode);return}
-  showDlg("Send to "+(WAG.name||"the WhatsApp group"),'<p><b>Copied.</b> Where do you use WhatsApp on this computer? (Asked once.)</p><p><button class="btn wa" id="wa-app">WhatsApp app</button> <button class="btn wa" id="wa-web">WhatsApp Web (in the browser)</button></p><p class="muted">Then press Ctrl+V and Enter in '+nm+'.</p>');
+  showDlg("Send to "+(WAG.name||"the WhatsApp group"),'<p><b>Copied.</b> Where do you use WhatsApp on this computer? (Asked once.)</p><p><button class="btn wa" id="wa-app">Open the group in the WhatsApp app</button> <button class="btn wa" id="wa-web">Open the group in WhatsApp Web</button></p><p class="muted">Then press Ctrl+V and Enter in '+nm+'.</p><p><button class="btn" id="wa-pk">Chat list with the text typed in</button> <span class="muted">You click '+nm+' and press Enter, no paste.</span></p>');
+  $("wa-pk").onclick=()=>{try{localStorage.setItem("fx-wamode","pick")}catch(e){}$("dlg").close();waPicker(t)};
   $("wa-app").onclick=()=>{try{localStorage.setItem("fx-wamode","app")}catch(e){}sent("app")};$("wa-web").onclick=()=>{try{localStorage.setItem("fx-wamode","web")}catch(e){}sent("web")}}
 $("b-wagroup").onclick=()=>{document.querySelector("details.more").open=false;
   showDlg("WhatsApp group",'<p>Every WhatsApp button on the board opens this group with the message copied, ready for Ctrl+V and Enter. Set by a lead, once, for the whole team.</p>'+
@@ -842,7 +844,7 @@ $("b-wagroup").onclick=()=>{document.querySelector("details.more").open=false;
    '<p><label>Group invite link<br><input id="wg-link" placeholder="https://chat.whatsapp.com/..." value="'+esc(WAG&&WAG.code?"https://chat.whatsapp.com/"+WAG.code:"")+'" style="width:100%"></label></p>'+
    '<p class="muted">In WhatsApp: open the group, tap its name, <b>Invite via link</b>, <b>Copy link</b>, and paste it here. Only people already in the group can send to it.</p>'+
    '<p><button class="btn pri" id="wg-save">Save for everyone</button> <button class="btn" id="wg-off">Turn off (pick the chat each time)</button> <span id="wg-msg" class="muted"></span></p>'+
-   '<p class="muted">On this computer WhatsApp opens in: <b>'+(waMode()==="web"?"WhatsApp Web":waMode()==="app"?"the WhatsApp app":"not chosen yet")+'</b> <button class="sbtn" id="wg-mode">Change</button></p>');
+   '<p class="muted">On this computer WhatsApp opens in: <b>'+(waMode()==="web"?"WhatsApp Web, group opened (Ctrl+V)":waMode()==="app"?"the WhatsApp app, group opened (Ctrl+V)":waMode()==="pick"?"the chat list with the text typed in":"not chosen yet")+'</b> <button class="sbtn" id="wg-mode">Change</button></p>');
   $("wg-save").onclick=async()=>{const code=waCode($("wg-link").value),name=$("wg-name").value.trim()||"WhatsApp group";if(!code){$("wg-msg").textContent="That is not a WhatsApp group invite link (it starts with https://chat.whatsapp.com/).";return}
     try{await db.doc("team/wa").set({code,name,by:me||"",at:new Date().toISOString()});WAG={code,name};$("wg-msg").textContent="Saved. Every WhatsApp button now opens "+name+"."}catch(e){$("wg-msg").textContent="Could not save ("+(e&&e.code||e)+"). Only a lead can change this: More, I am a lead."}};
   $("wg-off").onclick=async()=>{try{await db.doc("team/wa").set({code:"",name:"",by:me||"",at:new Date().toISOString()});WAG=null;$("wg-msg").textContent="Turned off."}catch(e){$("wg-msg").textContent="Could not save ("+(e&&e.code||e)+")."}};
@@ -1793,7 +1795,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1211.0900",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1211.0930",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
