@@ -53,7 +53,7 @@ const dec=s=>String(s).replace(/%([0-9A-F]{2})/g,(m,h)=>String.fromCharCode(pars
 const P=path=>String(path).split("/").filter(Boolean).map(enc).join("/");
 const clean=v=>JSON.parse(JSON.stringify(v===undefined?null:v));
 const flat=(o,pre,out)=>{Object.keys(o).forEach(k=>{const v=o[k],p=(pre?pre+"/":"")+enc(k);if(v&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length)flat(v,p,out);else out[p]=v===undefined?null:clean(v)});return out};
-const fail=e=>{const c=String(e&&(e.code||e.message)||e);return Object.assign(new Error(c),{code:/permission/i.test(c)?"invalid_argument":/disconnect|network|unavailable|offline/i.test(c)?"unavailable":"unknown"})};
+const fail=e=>{const c=String(e&&(e.code||e.message)||e);return Object.assign(new Error(c),{code:/permission/i.test(c)?"invalid_argument":/disconnect|network|unavailable/i.test(c)?"unavailable":"invalid_argument"})};
 let fdb=null;
 const docSnap=(id,v)=>({id:dec(id),exists:v!=null,data:()=>v==null?undefined:v,metadata:{fromCache:false,hasPendingWrites:false}});
 const colSnap=s=>{const docs=[];s.forEach(c=>{docs.push(docSnap(c.key,c.val()))});return{docs,size:docs.length,empty:!docs.length,metadata:{fromCache:false,hasPendingWrites:false},docChanges:()=>[]}};
@@ -81,9 +81,9 @@ async function open(code,acode){if(acode&&await join(code,acode)){isLead=true;re
 function ready(){gate.hidden=true;window.__fxReady.db(DB);window.__fxReady.user({id:async()=>uid,canEdit:async()=>isLead,can:async()=>true,profiles:async()=>({}),isOwner:async()=>isLead,lead:()=>isLead})}
 
 async function start(){
-  if(!FB||!FB.apiKey||/__/.test(FB.apiKey)){say("This copy of the board is not connected to a database yet.","err");gate.hidden=false;return}
+  if(!FB||!FB.apiKey||/__/.test(FB.apiKey)){say("This copy of the board is not connected to a database yet.","err");return}
   try{const app=initializeApp(FB);fdb=getDatabase(app);const cred=await signInAnonymously(getAuth(app));uid=cred.user.uid}
-  catch(e){say("Could not reach the board's database: "+(e&&e.code||e)+". Check the internet connection and reload.","err");gate.hidden=false;return}
+  catch(e){say("Could not reach the board's database: "+(e&&e.code||e)+". Check the internet connection and reload.","err");return}
   window.FX_UID=uid;
   const code=LS.get("fx-code"),acode=LS.get("fx-acode");
   if(code&&await open(code,acode)){if(acode&&!isLead)LS.set("fx-acode","");ready();return}
@@ -353,6 +353,7 @@ details.rules ul{margin:6px 0 0;padding-left:20px;max-width:900px}
         <button class="btn" id="b-wmt">Walmart cancelled list</button>
         <button class="btn" id="b-view" title="Show vans as a table or as cards">Van view: table</button>
         <button class="btn" id="b-nashgrp" title="How Open in Nash names and groups the Nash tabs it opens">Nash tabs: group by time</button>
+        <button class="btn" id="b-wagroup" title="The WhatsApp group every WhatsApp button sends to">WhatsApp group</button>
         <button class="btn" id="b-asked">Questions agents asked</button>
         <button class="btn" id="b-team">Team names</button>
         <button class="btn" id="b-snd">Reminder sound: on</button>
@@ -464,12 +465,12 @@ mine=store("fx-dsps")||[];
 const isToday=()=>ptNow().day===$("day").value;
 function note(t){const n=$("note");n.textContent=t||"";n.hidden=!t}
 function slotId(r){return r.x?"x-"+r.x:(r.store+"-"+r.pt+"-"+r.dsp).replace(/[^A-Za-z0-9_.~:@+-]+/g,"_")}
-function rowsOf(){const a=[],seen={};(plan?plan.rows:[]).forEach(x=>{const r={store:String(x[0]),city:x[1],dsp:x[2],state:x[3],pt:+x[4],local:x[5],hrs:x[6],vans:Math.max(1,Math.min(40,+x[7]||1)),pg:/^(DFS|IP)$/.test(x[8]||"")?x[8]:""};const k=r.store+"|"+r.pt+"|"+r.dsp;if(seen[k]){seen[k].vans+=r.vans;return}seen[k]=r;a.push(r)});
+function rowsOf(){const a=[],seen={};(plan?plan.rows:[]).forEach(x=>{const r={store:String(x[0]),city:x[1],dsp:x[2],state:x[3],pt:+x[4],local:x[5],hrs:x[6],vans:+x[7],pg:/^(DFS|IP)$/.test(x[8]||"")?x[8]:""};const k=r.store+"|"+r.pt+"|"+r.dsp;if(seen[k]){seen[k].vans+=r.vans;return}seen[k]=r;a.push(r)});
   Object.keys(extras).forEach(id=>{const e=extras[id];if(e&&e.store&&e.dsp&&e.pt!=null)a.push({store:String(e.store),city:e.city||"",dsp:e.dsp,state:e.state||"",pt:+e.pt,local:"",hrs:e.hrs||"",vans:Math.max(1,Math.min(20,+e.vans||1)),x:id})});return a}
-function slotVans(doc,n){let v=[];if(doc&&doc.vm&&typeof doc.vm==="object"){for(let i=0;i<n;i++)v.push(doc.vm[i]||doc.vm[String(i)]||{})}else if(doc&&Array.isArray(doc.vans))v=doc.vans.slice(0,n);while(v.length<n)v.push({});return v.map(x=>{const o=Object.assign({s:0,d:"",b:"",p:"",n:"",f:0},x&&typeof x==="object"?x:{});o.s=+o.s;if(!(Number.isInteger(o.s)&&o.s>=0&&o.s<=9))o.s=0;if(o.rl!=null&&!Array.isArray(o.rl)){if(typeof o.rl==="object")o.rl=Object.values(o.rl);else delete o.rl}return o})}
+function slotVans(doc,n){let v=[];if(doc&&doc.vm&&typeof doc.vm==="object"){for(let i=0;i<n;i++)v.push(doc.vm[i]||doc.vm[String(i)]||{})}else if(doc&&Array.isArray(doc.vans))v=doc.vans.slice(0,n);while(v.length<n)v.push({});return v.map(x=>Object.assign({s:0,d:"",b:"",p:"",n:"",f:0},x))}
 const toMap=v=>{const m={};v.forEach((x,i)=>m[String(i)]=x);return m};
 function vansOf(r){return slotVans(slots[slotId(r)],r.vans)}
-let serverSlots={},slotsReady=false;
+let serverSlots={};
 function allDsps(){const c={};rowsOf().forEach(r=>c[r.dsp]=(c[r.dsp]||0)+r.vans);return Object.keys(c).sort((a,b)=>c[b]-c[a]).map(d=>[d,c[d]])}
 function chosen(r){return !mine.length||mine.includes(r.dsp)}
 const names={};function others(d){return (cover[d]||[]).filter(a=>a!==me)}function coverName(d){const o=others(d);return o.length?o.join(", "):""}
@@ -487,7 +488,7 @@ function statsAt(t,list){const c=new Array(STAGES.length).fill(0);list.forEach(r
 function waves(filter){const w={};rowsOf().filter(filter||chosen).forEach(r=>(w[r.pt]=w[r.pt]||[]).push(r));return Object.keys(w).map(Number).sort((a,b)=>a-b).map(t=>[t,w[t]])}
 function localLabel(s){const m=/(\d{1,2}):(\d\d)\s*local\s*\((\w+)\)/i.exec(s||"");return m?hm(+m[1]*60+ +m[2])+" "+m[3]:""}
 function waveName(t,list){const ls=[...new Set(list.map(r=>localLabel(r.local)))];return hm(t)+(ls.length===1&&ls[0]?" PT / "+ls[0]:"")}
-function dupMap(){const m={};rowsOf().forEach(r=>vansOf(r).forEach((v,i)=>{const k=(v.d||"").trim().toLowerCase().replace(/\s+/g," ");if(k.length<3||[0,6,7,8].includes(v.s))return;(m[k]=m[k]||[]).push({r,i,name:v.d.trim()})}));Object.keys(m).forEach(k=>{if(m[k].length<2)delete m[k]});return m}
+function dupMap(){const m={};rowsOf().forEach(r=>vansOf(r).forEach((v,i)=>{const k=(v.d||"").trim().toLowerCase().replace(/\s+/g," ");if(k.length<3||[6,7,8].includes(v.s))return;(m[k]=m[k]||[]).push({r,i,name:v.d.trim()})}));Object.keys(m).forEach(k=>{if(m[k].length<2)delete m[k]});return m}
 function dueTags(t,list){if(!isToday())return"";const now=ptNow().min,c=statsAt(t,list),out=[];const nc=c[0];
   if(nc){if(now>=t+240)out.push('<span class="due late">'+nc+' not created, release now ('+tRel(t,now)+')</span>');else if(now>=t-5)out.push('<span class="due late">'+nc+' not created, report now ('+tRel(t,now)+')</span>');else if(now>=t-120)out.push('<span class="due">'+nc+' not created · '+tRel(t,now)+'</span>')}
   const pd=c[1]+c[2]+c[3];if(pd&&now>=t)out.push('<span class="due'+(now>=t+30?' late':'')+'">'+pd+' not dispensed · '+tRel(t,now)+(now>=t+30?', escalate to WMT':'')+'</span>');
@@ -600,7 +601,7 @@ function card(r){const v=vansOf(r),id=slotId(r),lo=localLabel(r.local);
 const openEdit={},openLane={};
 /* minutes since the last delivery. When Nash's count for the route has not moved since the details were read, the driver
    has done nothing since, so the time runs on to now without reading the details again */
-function idleOf(v){if(!isToday()||v.la==null||v.s!==5)return null;const m=/^(\d+)\s*\//.exec(v.p||""),cur=m?+m[1]:null,still=v.dd!=null&&cur!=null&&cur===+v.dd;if(v.dd!=null&&cur!=null&&cur>+v.dd)return null;const ref=still||v.da==null?ptNow().min:v.da,g=ref-v.la;return g>=0?g:null}
+function idleOf(v){if(!isToday()||v.la==null||v.s!==5)return null;const m=/^(\d+)\s*\//.exec(v.p||""),cur=m?+m[1]:null,still=v.dd!=null&&cur!=null&&cur===+v.dd;const ref=still||v.da==null?ptNow().min:v.da,g=ref-v.la;return g>=0?g:null}
 function zeroOf(r,v){if(!isToday()||v.s!==5)return false;const m=/^0\s*\//.exec(v.p||"");return !!m&&(v.da!=null?v.da:ptNow().min)-vanT(r,v)>=90}
 function vinfo(v,r){const bits=[];let remDue=false;if(v.rm){remDue=Date.parse(v.rm)<=Date.now();bits.push((remDue?"Reminder due: ":"Reminder "+clockOf(v.rm)+": ")+(v.rn||"follow up")+(v.rw&&v.rw!==me?" ("+v.rw+")":""))}const k=r?riskOf(r,v):null;if(k)bits.push("HIGH RISK: "+k.why+(k.pace?", pace "+k.pace:""));if(r&&zeroOf(r,v))bits.push("0 delivered");if(lowStops(v))bits.push("ONLY "+v.ts+" STOP"+(v.ts>1?"S":"")+" (low stop route)");if(v.rt)bits.push(v.rt+" returned");{const bs=badStops(v);if(bs.length)bits.push("REASON NOT ACCEPTED: "+bs.map(x=>"#"+x.n+" "+x.t).join(", "))}if(v.fa)bits.push(v.fa+" failed");if(v.la!=null)bits.push("last stop "+(v.ls?"#"+v.ls+" ":"")+"at "+hm(v.la));const idle=idleOf(v);if(idle!=null&&idle>=30)bits.push("no movement "+idle+" min");
   return bits.length?'<div class="vinfo'+((idle!=null&&idle>=30)||k||remDue||(r&&zeroOf(r,v))?' late':'')+'" title="From Nash (Foxdrop Stops), read at '+(v.da!=null?hm(v.da):"?")+' PT">'+esc(bits.join(" · "))+'</div>':''}
@@ -694,26 +695,25 @@ const jn=x=>JSON.stringify(x==null?null:x),vjson=v=>JSON.stringify(v,(k,x)=>x===
 function vdiff(a,b){const d={};b.forEach((x,i)=>{const o=a[i]||{},f={};Object.keys(x).forEach(k=>{if(jn(x[k])!==jn(o[k]))f[k]=x[k]===undefined?null:x[k]});Object.keys(o).forEach(k=>{if(!(k in x)&&o[k]!=null)f[k]=null});if(Object.keys(f).length)d[String(i)]=f});return d}
 function mergeD(t,d){Object.keys(d).forEach(i=>{t[i]=Object.assign(t[i]||{},d[i])});return t}
 function overlay(id){const P=pending[id],s=serverSlots[id];if(!P)return s;const v=slotVans(s,P.n);[P.fly,P.send].forEach(d=>d&&Object.keys(d).forEach(i=>{if(+i<v.length)Object.assign(v[i],d[i])}));return Object.assign({},s||{store:P.r.store,dsp:P.r.dsp,pt:P.r.pt},{vm:toMap(v)})}
-async function writeSlot(r,diff,src,n,day){const id=slotId(r),cur=!day||day===$("day").value,ref=db.doc("days/"+(day||$("day").value)+"/slots/"+id);let srv=cur&&slotsReady?serverSlots[id]:null;const meta=Object.assign({by:me||uid||"",at:new Date().toISOString(),src:src||""},src==="nash"&&nashApplyAt!=null?{na:nashApplyAt}:{});
+async function writeSlot(r,diff,src,n){const id=slotId(r),ref=db.doc("days/"+$("day").value+"/slots/"+id),srv=serverSlots[id],meta=Object.assign({by:me||uid||"",at:new Date().toISOString(),src:src||""},src==="nash"&&nashApplyAt!=null?{na:nashApplyAt}:{});
   const full=()=>{const v=slotVans(srv,n);Object.keys(diff).forEach(i=>{if(+i<v.length)Object.assign(v[i],diff[i])});return Object.assign({vm:toMap(v),store:r.store,dsp:r.dsp,pt:r.pt},meta)};
   await slot();try{
     if(srv&&srv.vm){try{await ref.update(Object.assign({vm:diff},meta));return}catch(e){let gone=false;try{gone=!(await ref.get()).exists}catch(x){}if(!gone)throw e}}
-    if(!(srv&&srv.vm)){const g=await ref.get();if(g.exists){srv=g.data()||{};if(srv.vm){await ref.update(Object.assign({vm:diff},meta));return}}}
     await ref.set(full());
   }finally{unslot()}}
 var DBSTATE="loading";
 function signinNag(){notify(DBSTATE==="none"?"You are not signed in, so nothing can be marked. Reload the board and enter the team code.":"Still connecting to the shared board. Try again in a moment.")}
-async function save(r,v,src,base){if(!db){signinNag();render();return}const id=slotId(r),old=base||vansOf(r),day=$("day").value;try{if(!bulk)createdToast(r,old,v)}catch(e){}
+async function save(r,v,src,base){if(!db){signinNag();render();return}const id=slotId(r),old=base||vansOf(r);try{if(!bulk)createdToast(r,old,v)}catch(e){}
   if(src!=="nash")v.forEach((x,i)=>{const o=old[i]||{};if(o.s!==x.s)x.hs=x.s});
   const d=vdiff(old,v);if(!Object.keys(d).length)return;
-  const P=pending[id]=pending[id]&&pending[id].day===day?pending[id]:{send:{},fly:null,busy:false,day};P.r=r;P.n=Math.max(r.vans,v.length);P.src=src||"";mergeD(P.send,d);slots[id]=overlay(id);
+  const P=pending[id]=pending[id]||{send:{},fly:null,busy:false};P.r=r;P.n=Math.max(r.vans,v.length);P.src=src||"";mergeD(P.send,d);slots[id]=overlay(id);
   if(!db||!writable){render();return}
   if(P.busy)return;P.busy=true;
   while(Object.keys(P.send).length){P.fly=P.send;P.send={};
-    try{await writeSlot(P.r,P.fly,P.src,P.n,P.day)}catch(e){P.send=mergeD(P.fly,P.send);P.fly=null;P.busy=false;
+    try{await writeSlot(P.r,P.fly,P.src,P.n)}catch(e){P.send=mergeD(P.fly,P.send);P.fly=null;P.busy=false;
       if(e&&e.code==="invalid_argument"){writable=false;note("You can view this board but not change it. Your team code may have changed. Reload the page and enter the new one.")}else if(e&&e.code==="quota_exceeded")note("The board's storage is full, so new changes are not saving. Ask Amit to open the board once (old days are cleared automatically when he does).");else note("A change did not save ("+(e&&e.code||"error")+"). It will retry with your next change.");return}
     P.fly=null}
-  if(pending[id]===P)delete pending[id];if(P.day===$("day").value&&!typing[id]&&serverSlots[id])slots[id]=Object.assign({},serverSlots[id])}
+  delete pending[id];if(!typing[id]&&serverSlots[id])slots[id]=Object.assign({},serverSlots[id])}
 let menuFor=null;
 $("board").addEventListener("click",e=>{const p=e.target.closest(".pip");if(p){const r=byId(p.dataset.id);if(!r)return;
   const v=vansOf(r);const i=+p.dataset.i;if(e.shiftKey||e.altKey||v[i].s>=6){openMenu(p,r);return}const prev=v[i].s;v[i].s=prev+1;save(r,v);render();stepChanged(r,i,prev,v);return}
@@ -814,14 +814,39 @@ $("b-lead").onclick=leadPosts;
 $("b-returns").onclick=()=>openReturns();
 
 /* ---------- WhatsApp ----------
-   No API and no WhatsApp login here: the WhatsApp button copies the text and opens WhatsApp with it typed in.
-   You pick the chat or group and press Send. (WhatsApp does not let a link pick a group by itself.) */
-function waOpen(t){t=String(t||"").trim();if(!t)return;try{navigator.clipboard.writeText(t).catch(()=>{})}catch(e){}
-  const u="https://wa.me/?text="+encodeURIComponent(t);
+   No API and no WhatsApp login here. With the team's group set (More, WhatsApp group: a lead pastes the group's invite link once,
+   kept in team/wa for every agent), every WhatsApp button copies the text and opens that group straight away in WhatsApp
+   (the app, or WhatsApp Web, chosen once per computer); the agent presses Ctrl+V and Enter. WhatsApp has no link that types
+   into a group by itself, so the paste is the one step left. Without a group set, it opens WhatsApp's chat picker as before. */
+let WAG=null;
+const waCode=l=>((/chat\.whatsapp\.com\/(?:invite\/)?([A-Za-z0-9]{10,40})/.exec(String(l||""))||[])[1]||"");
+function waMode(){try{return localStorage.getItem("fx-wamode")||""}catch(e){return""}}
+function waGo(url){if(/^whatsapp:/.test(url)){const a=document.createElement("a");a.href=url;a.style.display="none";document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),1000);return true}
+  let w=null;try{w=window.open(url,"waWin")}catch(e){}if(w){try{w.opener=null}catch(e){}return true}return false}
+function waGroupUrl(mode){return mode==="web"?"https://web.whatsapp.com/accept?code="+WAG.code:"whatsapp://chat?code="+WAG.code}
+function waPicker(t){const u="https://wa.me/?text="+encodeURIComponent(t);
   if(u.length>12000){showDlg("Too long for one WhatsApp link",'<p>It is copied. Open WhatsApp, pick the chat and press Ctrl+V.</p><pre class="copy">'+esc(t)+'</pre>');return}
-  let w=null;try{w=window.open(u,"_blank")}catch(e){}
-  if(w){try{w.opener=null}catch(e){}return}
-  showDlg("Open WhatsApp",'<p>The text is copied. <a class="btn wa" href="'+esc(u)+'" target="_blank" rel="noopener">Open WhatsApp</a></p><p class="muted">If WhatsApp opens without the text, press Ctrl+V in the chat.</p>')}
+  if(waGo(u))return;showDlg("Open WhatsApp",'<p>The text is copied. <a class="btn wa" href="'+esc(u)+'" target="_blank" rel="noopener">Open WhatsApp</a></p><p class="muted">If WhatsApp opens without the text, press Ctrl+V in the chat.</p>')}
+function waOpen(t){t=String(t||"").trim();if(!t)return;try{navigator.clipboard.writeText(t).catch(()=>{})}catch(e){}
+  if(!WAG||!WAG.code){waPicker(t);return}
+  const nm=esc(WAG.name||"the team group"),mode=waMode();
+  const sent=m=>{waGo(waGroupUrl(m));showDlg("Send to "+(WAG.name||"the WhatsApp group"),'<p class="ok"><b>Copied.</b> '+nm+' is opening in '+(m==="web"?"WhatsApp Web":"WhatsApp")+'.</p><p style="font-size:1.1em">In the group, click the message box, press <b>Ctrl+V</b>, then <b>Enter</b>.</p>'+
+    '<p><button class="btn" id="wa-again">Open the group again</button> <button class="btn" id="wa-sw">Use '+(m==="web"?"the WhatsApp app":"WhatsApp Web")+' instead</button> <button class="btn" id="wa-other">Send to a different chat</button></p><pre class="copy" style="max-height:160px;overflow:auto">'+esc(t)+'</pre>');
+    $("wa-again").onclick=()=>waGo(waGroupUrl(m));$("wa-sw").onclick=()=>{const n=m==="web"?"app":"web";try{localStorage.setItem("fx-wamode",n)}catch(e){}sent(n)};$("wa-other").onclick=()=>{$("dlg").close();waPicker(t)}};
+  if(mode){sent(mode);return}
+  showDlg("Send to "+(WAG.name||"the WhatsApp group"),'<p><b>Copied.</b> Where do you use WhatsApp on this computer? (Asked once.)</p><p><button class="btn wa" id="wa-app">WhatsApp app</button> <button class="btn wa" id="wa-web">WhatsApp Web (in the browser)</button></p><p class="muted">Then press Ctrl+V and Enter in '+nm+'.</p>');
+  $("wa-app").onclick=()=>{try{localStorage.setItem("fx-wamode","app")}catch(e){}sent("app")};$("wa-web").onclick=()=>{try{localStorage.setItem("fx-wamode","web")}catch(e){}sent("web")}}
+$("b-wagroup").onclick=()=>{document.querySelector("details.more").open=false;
+  showDlg("WhatsApp group",'<p>Every WhatsApp button on the board opens this group with the message copied, ready for Ctrl+V and Enter. Set by a lead, once, for the whole team.</p>'+
+   '<p><label>Group name<br><input id="wg-name" value="'+esc(WAG&&WAG.name||"Lumisha FoxDrop")+'" style="width:100%"></label></p>'+
+   '<p><label>Group invite link<br><input id="wg-link" placeholder="https://chat.whatsapp.com/..." value="'+esc(WAG&&WAG.code?"https://chat.whatsapp.com/"+WAG.code:"")+'" style="width:100%"></label></p>'+
+   '<p class="muted">In WhatsApp: open the group, tap its name, <b>Invite via link</b>, <b>Copy link</b>, and paste it here. Only people already in the group can send to it.</p>'+
+   '<p><button class="btn pri" id="wg-save">Save for everyone</button> <button class="btn" id="wg-off">Turn off (pick the chat each time)</button> <span id="wg-msg" class="muted"></span></p>'+
+   '<p class="muted">On this computer WhatsApp opens in: <b>'+(waMode()==="web"?"WhatsApp Web":waMode()==="app"?"the WhatsApp app":"not chosen yet")+'</b> <button class="sbtn" id="wg-mode">Change</button></p>');
+  $("wg-save").onclick=async()=>{const code=waCode($("wg-link").value),name=$("wg-name").value.trim()||"WhatsApp group";if(!code){$("wg-msg").textContent="That is not a WhatsApp group invite link (it starts with https://chat.whatsapp.com/).";return}
+    try{await db.doc("team/wa").set({code,name,by:me||"",at:new Date().toISOString()});WAG={code,name};$("wg-msg").textContent="Saved. Every WhatsApp button now opens "+name+"."}catch(e){$("wg-msg").textContent="Could not save ("+(e&&e.code||e)+"). Only a lead can change this: More, I am a lead."}};
+  $("wg-off").onclick=async()=>{try{await db.doc("team/wa").set({code:"",name:"",by:me||"",at:new Date().toISOString()});WAG=null;$("wg-msg").textContent="Turned off."}catch(e){$("wg-msg").textContent="Could not save ("+(e&&e.code||e)+")."}};
+  $("wg-mode").onclick=()=>{try{localStorage.removeItem("fx-wamode")}catch(e){}$("wg-mode").parentNode.innerHTML='On this computer WhatsApp opens in: <b>asked at the next send</b>'}};
 document.addEventListener("click",e=>{const b=e.target.closest("[data-wa]");if(!b)return;e.preventDefault();const el=$(b.dataset.wa);if(!el)return;
   const t=/^(TEXTAREA|INPUT)$/.test(el.tagName)?el.value:el.textContent;
   if(el.id==="s-reply"&&/\[[a-z][a-z ]*\]/.test(t)){const h=$("s-holes");if(h&&!b._warned){b._warned=true;h.textContent="There are still blanks in [brackets]. Press WhatsApp again to send anyway.";h.className="warnt";setTimeout(()=>b._warned=false,8000);return}}
@@ -990,7 +1015,7 @@ const DW=DSPS.map(r=>{const s={};[r[0],r[1],r[2]].forEach(a=>wds(a).forEach(w=>s
 function codeOf(name){const k=nrm(name);if(LOOK[k])return LOOK[k];const st=nrm(String(name||"").replace(NOISE," "));if(LOOK[st])return LOOK[st];const mine=wds(name);if(!mine.length)return String(name||"").trim();let best=null,bs=0,tied=false;DW.forEach(d=>{let sc=0;mine.forEach(w=>{for(const u of d.words){if(u===w){sc+=2;return}if(u.indexOf(w)===0||w.indexOf(u)===0){sc+=1;return}}});if(sc>bs){best=d.code;bs=sc;tied=false}else if(sc===bs&&sc>0)tied=true});return best&&bs>0&&!tied?best:String(name||"").trim()}
 const waveMin=m=>((Math.ceil(m/60-0.5)*60)+1440)%1440;
 function ptMinOf(iso){try{const p=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).formatToParts(new Date(iso)),o={};p.forEach(x=>o[x.type]=x.value);if(o.year+"-"+o.month+"-"+o.day!==$("day").value)return null;return (+o.hour%24)*60+ +o.minute}catch(e){return null}}
-function stageOf(st){const s=String(st||"").toLowerCase();if(/cancel/.test(s))return 7;if(/complet/.test(s)&&!/pickup complete/.test(s))return 6;if(/return/.test(s))return 9;if(/in progress|enroute|en route|dropoff|deliver/.test(s))return 5;if(/dispens|pickup complete|loading|scann/.test(s))return 4;if(/arriv|check/.test(s))return 3;if(/unassign/.test(s))return 1;if(/assign/.test(s))return 2;return 1}
+function stageOf(st){const s=String(st||"").toLowerCase();if(/cancel/.test(s))return 7;if(/complet/.test(s))return 6;if(/return/.test(s))return 9;if(/in progress|enroute|en route|dropoff|deliver/.test(s))return 5;if(/dispens|pickup complete|loading|scann/.test(s))return 4;if(/arriv|check/.test(s))return 3;if(/unassign/.test(s))return 1;if(/assign/.test(s))return 2;return 1}
 let nashMeta=null;
 function drawSync(){const el=$("sync-line");if(!el)return;if(!nashMeta){el.textContent="Nash: not read yet for this day.";const b=document.createElement("button");b.className="sbtn";b.textContent="Update from Nash";b.onclick=()=>$("b-nash").click();el.appendChild(b);drawStart();return}
   const now=ptNow().min,ago=isToday()?now-nashMeta.at:null;el.textContent="Nash read at "+hm(nashMeta.at)+" PT"+(ago!=null&&ago>=0?" ("+(ago<1?"just now":ago+" min ago")+")":"")+" · "+nashMeta.n+(nashMeta.total&&nashMeta.total>=nashMeta.n?" of "+nashMeta.total:"")+" routes"+(nashMeta.complete?"":nashMeta.skip&&nashMeta.total&&nashMeta.n+nashMeta.skip>=nashMeta.total?" ("+nashMeta.skip+" more in Nash have no DSP or pickup time yet)":" (partial read)")+(nashMeta.byName?" · by "+nashMeta.byName:"")+(nashMeta.auto?" (auto)":"");const lim=window.FX_HOSTED&&typeof autoMin==="function"&&autoMin()?3:20;
@@ -1029,11 +1054,10 @@ function planNash(data){
   const rows=rowsOf().filter(r=>!(r.x&&String(r.x).startsWith("nash-")));
   const slotsBy={};rows.forEach(r=>{const k=r.store+"|"+waveMin(r.pt);(slotsBy[k]=slotsBy[k]||[]).push(r)});
   const take={};
-  Object.keys(slotsBy).forEach(k=>{const pool=(groups[k]||[]).slice();const rs=slotsBy[k];
+  Object.keys(slotsBy).forEach(k=>{const pool=(groups[k]||[]).slice().sort((a,b)=>(a.s===7?0:1)-(b.s===7?0:1));const rs=slotsBy[k];
     rs.forEach(r=>{take[slotId(r)]=[]});
-    /* live routes first (same DSP, then a DSP swap), cancelled routes only fill what is left, so a cancelled trip never pushes a live one off the board */
-    const pick=(live,same)=>rs.forEach(r=>{const c=codeOf(r.dsp),t=take[slotId(r)];for(let i=pool.length-1;i>=0&&t.length<r.vans;i--){const x=pool[i];if((x.s!==7)===live&&(!same||x.code===c)){t.push(x);pool.splice(i,1)}}});
-    pick(true,true);pick(true,false);pick(false,true);pick(false,false);
+    rs.forEach(r=>{const c=codeOf(r.dsp);for(let i=pool.length-1;i>=0&&take[slotId(r)].length<r.vans;i--){if(pool[i].code===c){take[slotId(r)].push(pool[i]);pool.splice(i,1)}}});
+    rs.forEach(r=>{while(pool.length&&take[slotId(r)].length<r.vans)take[slotId(r)].push(pool.pop())});
     groups[k]=pool});
   /* Trips created in Nash with a pickup time moved to another hour (e.g. planned 12 PM, created for 1:30 PM):
      a planned van still short gets the nearest leftover route of the same store (same DSP first), from 90 min before to 3 h after its hour. */
@@ -1041,26 +1065,25 @@ function planNash(data){
   const near=(r,x)=>{let d=((x.min-waveMin(r.pt))+1440)%1440;if(d>720)d-=1440;return d};
   const pairs=[];short.forEach(r=>{const c=codeOf(r.dsp);Object.keys(groups).forEach(k=>{if(k.split("|")[0]!==r.store)return;groups[k].forEach(x=>{const d=near(r,x);if(x.s!==7&&d>=-90&&d<=180)pairs.push({r,x,k,w:(x.code===c?0:10000)+Math.abs(d)})})})});
   pairs.sort((a,b)=>a.w-b.w).forEach(q=>{const t=take[slotId(q.r)]=take[slotId(q.r)]||[];const i=groups[q.k].indexOf(q.x);if(i<0||t.length>=q.r.vans)return;groups[q.k].splice(i,1);t.push(q.x)});
-  const det={},dd=data.d&&Array.isArray(data.d.r)?data.d.r:[];dd.forEach(a=>{const x={store:String(a[0]),code:codeOf(a[1]),driver:a[2]||"",bay:a[3]||"",total:+a[4]||0,done:+a[5]||0,returned:+a[6]||0,failed:+a[7]||0,open:+a[8]||0,last:a[9]==null?null:+a[9],ret:Array.isArray(a[10])?a[10]:[],lastStop:a[11]==null?null:String(a[11]),at:a[12]==null?null:+a[12],ld:a[13]==null?null:+a[13],jid:/^job_[A-Za-z0-9]+$/.test(String(a[14]||""))?String(a[14]):"",used:false};(det[x.store]=det[x.store]||[]).push(x)});
-  const applyDet=(store,code,v,only)=>{const L=det[store]||[];let x=v.j?L.find(y=>!y.used&&y.jid&&y.jid===v.j)||null:null;const k=nrm(v.d);if(!x&&k)x=L.find(y=>!y.used&&nrm(y.driver)===k);if(!x&&only){const c=L.filter(y=>!y.used&&y.code===code);if(c.length===1)x=c[0]}if(!x)return;x.used=true;
+  const det={},dd=data.d&&Array.isArray(data.d.r)?data.d.r:[];dd.forEach(a=>{const x={store:String(a[0]),code:codeOf(a[1]),driver:a[2]||"",bay:a[3]||"",total:+a[4]||0,done:+a[5]||0,returned:+a[6]||0,failed:+a[7]||0,open:+a[8]||0,last:a[9]==null?null:+a[9],ret:Array.isArray(a[10])?a[10]:[],lastStop:a[11]==null?null:String(a[11]),at:a[12]==null?null:+a[12],ld:a[13]==null?null:+a[13],used:false};(det[x.store]=det[x.store]||[]).push(x)});
+  const applyDet=(store,code,v,only)=>{const L=det[store]||[];let x=null;const k=nrm(v.d);if(k)x=L.find(y=>!y.used&&nrm(y.driver)===k);if(!x&&only){const c=L.filter(y=>!y.used&&y.code===code);if(c.length===1)x=c[0]}if(!x)return;x.used=true;
     if(x.bay){const nb=x.bay.replace(/^#/,"");if(v.b!==nb){v.b=nb;v.bn=1}}if(!v.d&&x.driver)v.d=x.driver;if(x.total&&!LISTP.has(v))v.p=x.done+"/"+x.total;if(x.ld!=null)v.dd=x.ld;else delete v.dd;v.rt=x.returned;v.fa=x.failed;v.la=x.last;v.ls=x.lastStop;if(x.ret.length)v.rl=x.ret.slice(0,40);else delete v.rl;v.da=x.at!=null?x.at:(v.da!=null?v.da:data.d.at)};
   const updates=[];let changedVans=0,kept=0;
   rows.forEach(r=>{const id=slotId(r),old=vansOf(r),srv=serverSlots[id],manualAt=srv&&srv.src!=="nash"&&srv.at?ptMinOf(srv.at):null,newer=(manualAt!=null&&manualAt>data.at)||(srv&&srv.na!=null&&+srv.na>data.at),got=(take[id]||[]).slice().sort((a,b)=>b.s-a.s),nv=old.map(v=>Object.assign({},v)),used=new Array(nv.length).fill(false);
-    const fill=(i,x)=>{used[i]=true;if(nv[i].wc)delete nv[i].wc;if(x.jid&&nv[i].j!==x.jid){if(nv[i].j&&nv[i].bn){nv[i].b="";delete nv[i].bn}nv[i].j=x.jid}const hand=nv[i].hs!=null&&nv[i].hs===nv[i].s;nv[i].ns=x.s;if(waveMin(x.min)!==waveMin(r.pt)&&Math.abs(((x.min-r.pt+2160)%1440)-720)>30)nv[i].mv=x.min;else if(nv[i].mv!=null)delete nv[i].mv;const was=old[i]&&old[i].ns!=null?old[i].ns:4; /* never read from Nash before: a van already dispensing gets "at least since" */if(x.s<nv[i].s&&x.s!==7&&(newer||hand)&&!(!newer&&(nv[i].s===7||nv[i].s===8)&&x.s>=3)){kept++}else{nv[i].s=x.s;if(nv[i].hs!=null)nv[i].hs=null}stampTimes(nv[i],x.s,was,data.at);if(x.min>=0&&nv[i].pk!==x.min)nv[i].pk=x.min;if(x.driver)nv[i].d=x.driver;if(x.bay&&nv[i].b!==x.bay){nv[i].b=x.bay;nv[i].bn=1}if(x.stops!=null){nv[i].p=(x.done||0)+"/"+x.stops;LISTP.add(nv[i])}scanStamp(nv[i],old[i],data.at);if(x.n!=null&&nv[i].ts!==x.n)nv[i].ts=x.n;if(x.box&&!/box truck/i.test(nv[i].n))nv[i].n=(nv[i].n?nv[i].n+" · ":"")+"Box truck group in Nash";const rc=codeOf(r.dsp);if(x.code!==rc&&!/created under/i.test(nv[i].n))nv[i].n=(nv[i].n?nv[i].n+" · ":"")+"Created under "+x.code+" in Nash"};
-    const rest=[],rest2=[];got.forEach(x=>{const i=x.jid?nv.findIndex((v,j)=>!used[j]&&v.j===x.jid):-1;if(i>=0)fill(i,x);else rest.push(x)});
-    rest.forEach(x=>{const k=nrm(x.driver);const i=k?nv.findIndex((v,j)=>!used[j]&&nrm(v.d)===k&&!(v.j&&got.some(y=>y.jid===v.j))):-1;if(i>=0)fill(i,x);else rest2.push(x)});
-    rest2.forEach(x=>{let i=nv.findIndex((v,j)=>!used[j]&&!(v.j&&got.some(y=>y.jid===v.j)));if(i<0)i=used.indexOf(false);if(i>=0)fill(i,x)});
-    if(complete)nv.forEach((v,i)=>{if(!used[i]&&v.s!==7&&v.s!==8&&!newer&&!(v.hs!=null&&v.hs===v.s)){v.s=0;v.p="";delete v.mv;if(v.j){delete v.j;v.d="";if(v.bn){v.b="";delete v.bn}["ns","pk","ts","ar","ds","dsx","sc","scx","rl","rt","fa","la","ls","da","dd"].forEach(f=>delete v[f])}}});
+    const fill=(i,x)=>{used[i]=true;if(nv[i].wc)delete nv[i].wc;if(x.jid&&nv[i].j!==x.jid){if(nv[i].j&&nv[i].bn){nv[i].b="";delete nv[i].bn}nv[i].j=x.jid}const hand=nv[i].hs!=null&&nv[i].hs===nv[i].s;nv[i].ns=x.s;if(waveMin(x.min)!==waveMin(r.pt))nv[i].mv=x.min;else if(nv[i].mv!=null)delete nv[i].mv;const was=old[i]&&old[i].ns!=null?old[i].ns:4; /* never read from Nash before: a van already dispensing gets "at least since" */if(x.s<nv[i].s&&x.s!==7&&(newer||hand)){kept++}else{nv[i].s=x.s;if(nv[i].hs!=null)nv[i].hs=null}stampTimes(nv[i],x.s,was,data.at);if(x.min>=0&&nv[i].pk!==x.min)nv[i].pk=x.min;if(x.driver)nv[i].d=x.driver;if(x.bay&&nv[i].b!==x.bay){nv[i].b=x.bay;nv[i].bn=1}if(x.stops!=null){nv[i].p=(x.done||0)+"/"+x.stops;LISTP.add(nv[i])}scanStamp(nv[i],old[i],data.at);if(x.n!=null&&nv[i].ts!==x.n)nv[i].ts=x.n;if(x.box&&!/box truck/i.test(nv[i].n))nv[i].n=(nv[i].n?nv[i].n+" · ":"")+"Box truck group in Nash";const rc=codeOf(r.dsp);if(x.code!==rc&&!/created under/i.test(nv[i].n))nv[i].n=(nv[i].n?nv[i].n+" · ":"")+"Created under "+x.code+" in Nash"};
+    const rest=[];got.forEach(x=>{const k=nrm(x.driver);const i=k?nv.findIndex((v,j)=>!used[j]&&nrm(v.d)===k):-1;if(i>=0)fill(i,x);else rest.push(x)});
+    rest.forEach(x=>{const i=used.indexOf(false);if(i>=0)fill(i,x)});
+    if(complete)nv.forEach((v,i)=>{if(!used[i]&&v.s!==7&&v.s!==8&&!newer&&!(v.hs!=null&&v.hs===v.s)){v.s=0;v.p="";delete v.mv}});
     /* Walmart cancelled this store's trips for this hour in Nash ("Canceled By Merchant"): the vans not created are cancelled too, not missing trips */
     const wmtX=got.some(x=>x.s===7&&/merchant/i.test(x.status||""));
     nv.forEach((v,i)=>{if(used[i])return;if(wmtX){if(v.s===0||v.wc){v.s=7;v.wc=1;v.p=""}}else if(v.wc&&complete&&!newer){v.s=0;delete v.wc}});
     if(dd.length){const c=codeOf(r.dsp);nv.forEach(v=>applyDet(r.store,c,v,nv.length===1))}
-    if(vjson(nv)!==vjson(old)){changedVans+=nv.filter((v,i)=>vjson(v)!==vjson(old[i])).length;updates.push([r,nv,old])}});
+    if(vjson(nv)!==vjson(old)){changedVans+=nv.filter((v,i)=>vjson(v)!==vjson(old[i])).length;updates.push([r,nv])}});
   const ex={};Object.keys(groups).forEach(k=>groups[k].forEach(x=>{if(x.s===7)return;const w=waveMin(x.min),id="nash-"+(x.store+"-"+w+"-"+x.code).replace(/[^A-Za-z0-9_-]+/g,"_");const e=ex[id]=ex[id]||{store:x.store,code:x.code,pt:w,list:[]};e.list.push(x)}));
   const exOld=Object.keys(extras).filter(id=>id.startsWith("nash-"));
   return{day,complete,routes,updates,changedVans,ex,exOld,data,applyDet,detN:dd.length,kept}}
 var nashApplyAt=null;
-async function applyNash(p,msg){if(p.day!==$("day").value||!slotsReady){msg.textContent=p.day!==$("day").value?"The board is showing another day now, so this read was not saved.":"The board is still loading the day's marks. Try again in a moment.";return}nashApplyAt=p.data.at;
+async function applyNash(p,msg){nashApplyAt=p.data.at;
   if(!db||!writable){msg.textContent="This view can't save to the shared board.";return}
   bulk=true;let n=0;
   try{
@@ -1071,7 +1094,7 @@ async function applyNash(p,msg){if(p.day!==$("day").value||!slotsReady){msg.text
       const old0=slotVans(slots["x-"+id],vs.length),oldBy=j=>j?old0.find(o=>o&&o.j===j):null;vs.forEach((v,i)=>{const o=oldBy(v.j)||(!old0.some(q=>q&&q.j)?old0[i]:null);if(o){if(!v.b&&o.b&&!o.bn){v.b=o.b;v.bn=0}v.n=o.n||v.n;v.f=o.f||0;["ar","ds","dsx"].forEach(k=>{if(o[k]!=null)v[k]=o[k]})}if(!v.bn)delete v.bn;stampTimes(v,v.s,o&&o.ns!=null?o.ns:(o&&o.s?o.s:4),p.data.at);if(o&&o.sc!=null){v.sc=o.sc;if(o.scx)v.scx=1}scanStamp(v,o,p.data.at)});if(p.detN)vs.forEach(v=>p.applyDet(e.store,e.code,v,vs.length===1));
       const xr={store:e.store,dsp:dspName,pt:e.pt,vans:vs.length,x:id};await save(xr,vs,"nash");n++;msg.textContent="Saving... "+n}
     if(p.complete)for(const id of p.exOld){if(!p.ex[id]){await db.doc("days/"+p.day+"/extras/"+id).delete();await db.doc("days/"+p.day+"/slots/x-"+id).delete()}}
-    for(let i=0;i<p.updates.length;i+=6){if($("day").value!==p.day){msg.textContent="Stopped: the day was changed while saving.";return}await Promise.all(p.updates.slice(i,i+6).map(([r,v,o])=>save(r,v,"nash",o)));n+=Math.min(6,p.updates.length-i);msg.textContent="Saving... "+n}
+    for(let i=0;i<p.updates.length;i+=6){await Promise.all(p.updates.slice(i,i+6).map(([r,v])=>save(r,v,"nash")));n+=Math.min(6,p.updates.length-i);msg.textContent="Saving... "+n}
     let byName=me||"";
     await db.doc("days/"+p.day+"/meta/nash").set({at:p.data.at,n:p.routes.length,total:p.data.total||null,complete:p.complete,by:me||uid||"",byName,appliedAt:new Date().toISOString(),auto:!!p.auto,ev:extVer()||"",view:p.data.view||"",skip:+p.data.skip||0});
     if(!p.quiet)notify("Updated from Nash: "+p.changedVans+" vans changed");setTimeout(()=>{if($("dlg").open&&$("nash-msg")===msg)$("dlg").close()},1200);
@@ -1296,7 +1319,7 @@ function planFromRows(rows,day){let pt=null,head=null,title="";const out=[];
   for(const raw of rows){const cells=Array.from(raw||[],c=>String(c==null?"":c).trim());const line=cells.join(" ").trim();if(!line)continue;
     const lc=cells.map(c=>c.toLowerCase());if(lc.some(c=>STO.test(c))&&lc.some(c=>VAN.test(c))){head=lc;continue}
     if(!title&&!head&&/dispense/i.test(line))title=line.replace(/\s+/g," ").slice(0,120);
-    const sec=/(\d{1,2}(?::\d{2})?\s*(?:AM|PM))\s*PT\b/i.exec(line);if(sec&&!cells.some(c=>/^\d{3,5}(\.0)?$/.test(c))){pt=toMin(sec[1]);continue}
+    const sec=/(\d{1,2}:\d{2}\s*(?:AM|PM))\s*PT\b/i.exec(line);if(sec&&!cells.some(c=>/^\d{3,5}(\.0)?$/.test(c))){pt=toMin(sec[1]);continue}
     if(!head)continue;const at=re=>head.findIndex(c=>re.test(c)),g=re=>{const i=at(re);return i<0?"":(cells[i]||"")};
     const st=g(STO).replace(/\.0$/,"");if(!/^\d{3,5}$/.test(st))continue;const vans=parseInt(g(VAN),10);if(!(vans>0))continue;
     const state=g(/^state$/).toUpperCase().slice(0,2),ltxt=g(/local/);let t=pt;
@@ -1329,7 +1352,7 @@ async function applySheet(sp,day,std){const doc={title:sp.title,file:sp.file,she
 /* ---------- Fetch from Nash (site version, Foxdrop Fetch extension) ----------
    The extension reads the route rows on the agent's own open Nash screen, the same way the Board Sync bookmark does.
    No API and nothing runs by itself: only when someone presses Fetch from Nash. */
-const FX_EXT_VER="2.0.5";
+const FX_EXT_VER="2.0.4";
 function extVer(){return document.documentElement.getAttribute("data-fx-fetch")||""}
 function verLess(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)<(y[i]||0)}return false}
 const IS_EDGE=/Edg\//.test(navigator.userAgent),EXT_PAGE=IS_EDGE?"edge://extensions":"chrome://extensions",BROWSER=IS_EDGE?"Edge":"Chrome";
@@ -1395,7 +1418,7 @@ function drawAutoSt(){const s=$("nf-autost");if(s)s.textContent=autoStatus();dra
 function setAuto(min){try{min?localStorage.setItem("fx-auto",String(min)):localStorage.removeItem("fx-auto")}catch(e){}
   autoLast=null;autoOther=null;window.postMessage({fxFetch:"auto",on:!!min,minutes:min||1,readers:readersN()},location.origin);drawAutoSt()}
 async function autoTick(){const m=autoMin();
-  if(!m||!extVer()||verLess(extVer(),"1.1.0")||!db||!writable||!plan||!isToday()||!slotsReady)return false;
+  if(!m||!extVer()||verLess(extVer(),"1.1.0")||!db||!writable||!plan||!isToday())return false;
   /* overnight there is nothing to read: no reads from 11 PM to 5 AM Pacific (saves Nash refreshes and database writes all night) */
   {const t=ptNow().min;if((t>=1380||t<300)&&!window.__fxNoPause){autoLast={at:Date.now(),pt:t,ok:true,msg:"paused overnight (11 PM to 5 AM PT)"};drawAutoSt();return false}}
   try{const f=await db.doc("days/"+$("day").value+"/meta/fetcher").get(),d=f.exists?f.data():null;
@@ -1457,9 +1480,9 @@ drawFetchLabel();let extSeen=extVer();try{new MutationObserver(()=>{drawFetchLab
   function go(){if(!want)return;const k="fx-bup-"+want;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}const u=new URL(location.href);u.searchParams.set("v",want);location.replace(u.toString())}
   setTimeout(check,20000);setInterval(check,600000);setInterval(()=>{if(want&&quiet())go()},15000)})();
 /* ---------- live data ---------- */
-function listen(){unsubs.forEach(u=>u());unsubs=[];PREVS={};CHG={};slots={};serverSlots={};slotsReady=false;Object.keys(pending).forEach(k=>{if(!pending[k].busy&&pending[k].day!==$("day").value)delete pending[k]});extras={};cover={};nashMeta=null;const day=$("day").value;
+function listen(){unsubs.forEach(u=>u());unsubs=[];PREVS={};CHG={};slots={};serverSlots={};extras={};cover={};nashMeta=null;const day=$("day").value;
   clearTimeout(timer);timer=setTimeout(()=>note("The shared board can't be reached yet. Marks you make may not reach the others."),10000);
-  unsubs.push(db.collection("days/"+day+"/slots").onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(timer);note("")}const keep={};Object.keys(typing).forEach(k=>{if(slots[k])keep[k]=slots[k]});serverSlots={};s.docs.forEach(d=>serverSlots[d.id]=d.data());slotsReady=true;slots=Object.assign({},serverSlots);Object.keys(pending).forEach(k=>{if(pending[k].day===day)slots[k]=overlay(k)});Object.assign(slots,keep);renderSoon()},e=>{clearTimeout(timer);note("The shared board stopped updating ("+e.code+"). Reload to reconnect.")}));
+  unsubs.push(db.collection("days/"+day+"/slots").onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(timer);note("")}const keep={};Object.keys(typing).forEach(k=>{if(slots[k])keep[k]=slots[k]});serverSlots={};s.docs.forEach(d=>serverSlots[d.id]=d.data());slots=Object.assign({},serverSlots);Object.keys(pending).forEach(k=>slots[k]=overlay(k));Object.assign(slots,keep);renderSoon()},e=>{clearTimeout(timer);note("The shared board stopped updating ("+e.code+"). Reload to reconnect.")}));
   unsubs.push(db.collection("days/"+day+"/extras").onSnapshot(s=>{extras={};s.docs.forEach(d=>extras[d.id]=d.data());drawChips();renderSoon()},()=>{}));
   dayPlan=null;usePlan();unsubs.push(db.doc("days/"+day+"/meta/plan").onSnapshot(s=>{dayPlan=s.exists?s.data():null;usePlan()},()=>{}));
   unsubs.push(db.doc("days/"+day+"/meta/nash").onSnapshot(s=>{nashMeta=s.exists?s.data():null;drawSync()},()=>{}));
@@ -1565,7 +1588,7 @@ const OK_N=new Set(OK_REASONS.map(s=>nrm(s)).concat(["app issue"]));
 function reasonOf(why){const s=String(why||"").replace(/^Failed\s*-\s*/i,"").replace(/\.?\s*RTS\.?\s*$/i,"").trim();return /^(returned|no reason shown|)$/i.test(s)?"":s}
 /* "" = accepted, otherwise what is wrong with it */
 function reasonBad(txt){if(!txt)return"";const n=nrm(txt);if(OK_N.has(n))return"";if(/^(oodt|out of (drive|delivery) time)$/.test(n))return"OODT is used only when we ask for it";if(n==="other")return"\"Other\" is never accepted";return"not an approved reason code"}
-function badStops(v){return (Array.isArray(v.rl)?v.rl:[]).filter(Array.isArray).map(([n,why])=>{const t=reasonOf(why),b=reasonBad(t);return b?{n,t,b,fail:/^Failed/.test(why||"")}:null}).filter(Boolean)}
+function badStops(v){return (v.rl||[]).map(([n,why])=>{const t=reasonOf(why),b=reasonBad(t);return b?{n,t,b,fail:/^Failed/.test(why||"")}:null}).filter(Boolean)}
 function badMsg(r,v,L){const parts=L.map(x=>"stop #"+x.n+(x.fail?" failed":" returned")+" as \""+x.t+"\"");
   return"*"+sn(r.dsp)+" - "+r.store+" - "+(v.d||"driver?")+"*\n"+parts.join(", ").replace(/^s/,"S")+". "+(L.length>1?"These are not approved reason codes.":"This is not an approved reason code.")+"\nPlease remind the driver to select only the approved reason codes: "+OK_REASONS.join(", ")+" (OODT only when we ask for it). Please never use \"Other\". Thank you."}
 function returnsPosts(){const ws=waves(),now=ptNow().min,day=$("day").value,d=new Date(day+"T12:00:00");
@@ -1770,7 +1793,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1211.1700",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1211.0900",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
@@ -1829,7 +1852,7 @@ $("b-reports").onclick=async()=>{document.querySelector("details.more").open=fal
   try{const s=await db.collection("reports").get();RPTS=s.docs.map(d=>Object.assign({id:d.id},d.data()||{})).sort((a,b)=>(a.status==="fixed")-(b.status==="fixed")||String(b.at).localeCompare(String(a.at))).slice(0,100);drawReports()}
   catch(e){$("rl").textContent="Could not load ("+(e&&e.code||e)+")."}};
 function drawReports(){const el=$("rl");if(!el)return;const open=RPTS.filter(r=>r.status!=="fixed");
-  el.innerHTML=(open.length>1?'<p><button class="btn pri" id="rl-all">Copy fix command for all '+open.length+' open</button></p>':'')+(RPTS.length?'<ul class="nlist">'+RPTS.map((r,k)=>'<li><div><span class="rstat'+(r.status==="fixed"?' fixed':'')+'">'+(r.status==="fixed"?"Fixed":"Open")+'</span> <b>'+esc(r.by||"someone")+'</b> <span class="muted">'+esc(String(r.day||"").slice(5)+" "+clockOf(r.at))+' PT · '+esc(r.where||"")+(r.urgent?' · blocks work':'')+'</span><br>'+esc(r.text)+(r.sheet?'<br><span class="muted">Dispense sheet: '+esc(r.sheet.file)+' for '+esc(r.sheet.day)+', '+(+r.sheet.vans||0)+' vans ('+(+r.sheet.delta>=0?"+":"")+(+r.sheet.delta||0)+')</span>':'')+(r.fixNote?'<br><span class="muted">Fix: '+esc(r.fixNote)+'</span>':'')+'</div><div class="nacts">'+(r.sheet&&canPlan&&r.status!=="fixed"?'<button class="btn pri" data-rsheet="'+k+'">Review and apply</button>':'')+(r.img?'<button class="btn" data-rimg="'+k+'">Screenshot</button>':'')+'<button class="btn" data-rcp="'+k+'">Copy fix command</button>'+(canPlan?'<button class="btn" data-rst="'+k+'">'+(r.status==="fixed"?"Reopen":"Mark fixed")+'</button>':'')+'</div></li>').join("")+'</ul>':'<p class="nok">No problems reported ✓</p>');
+  el.innerHTML=(open.length>1?'<p><button class="btn pri" id="rl-all">Copy fix command for all '+open.length+' open</button></p>':'')+(RPTS.length?'<ul class="nlist">'+RPTS.map((r,k)=>'<li><div><span class="rstat'+(r.status==="fixed"?' fixed':'')+'">'+(r.status==="fixed"?"Fixed":"Open")+'</span> <b>'+esc(r.by||"someone")+'</b> <span class="muted">'+esc(String(r.day||"").slice(5)+" "+clockOf(r.at))+' PT · '+esc(r.where||"")+(r.urgent?' · blocks work':'')+'</span><br>'+esc(r.text)+(r.sheet?'<br><span class="muted">Dispense sheet: '+esc(r.sheet.file)+' for '+esc(r.sheet.day)+', '+r.sheet.vans+' vans ('+(r.sheet.delta>=0?"+":"")+r.sheet.delta+')</span>':'')+(r.fixNote?'<br><span class="muted">Fix: '+esc(r.fixNote)+'</span>':'')+'</div><div class="nacts">'+(r.sheet&&canPlan&&r.status!=="fixed"?'<button class="btn pri" data-rsheet="'+k+'">Review and apply</button>':'')+(r.img?'<button class="btn" data-rimg="'+k+'">Screenshot</button>':'')+'<button class="btn" data-rcp="'+k+'">Copy fix command</button>'+(canPlan?'<button class="btn" data-rst="'+k+'">'+(r.status==="fixed"?"Reopen":"Mark fixed")+'</button>':'')+'</div></li>').join("")+'</ul>':'<p class="nok">No problems reported ✓</p>');
   const all=$("rl-all");if(all)all.onclick=()=>copyText(open.map((r,i)=>"Problem "+(i+1)+" of "+open.length+":\n"+fixCommand(r)).join("\n\n-----\n\n"),all)}
 $("dlg-b").addEventListener("click",async e=>{const rs=e.target.closest("[data-rsheet]");if(rs){const r=RPTS[+rs.dataset.rsheet];if(!r)return;rs.textContent="Loading...";
     try{const g=await db.doc("reportplans/"+r.id).get();if(!g.exists){rs.textContent="Sheet not found";return}const x=g.data(),sp={file:x.file,sheet:x.sheet,title:x.title,rows:x.rows,vans:x.vans,noDsp:x.noDsp||0,clash:x.clash||[],by:x.by||r.by};
@@ -1947,6 +1970,7 @@ drawChips();render();drawStart();drawMe();if(!me)claude.use("db").then(()=>setTi
     DBSTATE="none";writable=false;note("You are not signed in to Claude, so this is a read-only copy of the plan: you cannot mark vans, send tickets or upload a dispense sheet, and the team's live marks are not shown. Press Sign in (at the bottom of the screen, or top right in Claude), then reload this page.");$("note").classList.add("signin");drawChips();render();drawWho();return}
   DBSTATE="ready";
   try{uid=user?await user.id():null;canPlan=user?!!(await user.canEdit()):false;const w=user?await user.can("data.write"):null;if(w===false){writable=false;note("You can view this board but not change it. Your team code may have changed. Reload the page and enter the new one.")}}catch(e){}
+  db.doc("team/wa").onSnapshot(s=>{const x=s.exists?s.data():null;WAG=x&&x.code?{code:x.code,name:x.name||""}:null},()=>{});
   db.doc("team/agents").onSnapshot(s=>{const n=s.exists&&Array.isArray(s.data().names)?s.data().names:null;team=n&&n.length?n:AGENTS0.slice();drawMe();drawWho()},()=>{});
   db.doc("plans/current").onSnapshot(s=>{basePlan=s.exists?s.data():null;usePlan()},e=>note("The plan could not be loaded ("+e.code+")."));
   listen();if(canPlan)setTimeout(tidyOld,20000)})();
@@ -1959,5 +1983,4 @@ async function tidyOld(){try{const d=new Date($("day").value+"T12:00:00Z"),day=k
     if(n)return}}catch(e){}}
 }
 </script>
-<script>setTimeout(function(){if(window.FX_UID)return;var g=document.getElementById("gate"),m=document.getElementById("g-msg");if(g&&g.hidden){g.hidden=false;if(m){m.textContent="The board could not load its database code. Check the internet connection and reload.";m.className="err"}}},20000);</script>
 </body></html>
