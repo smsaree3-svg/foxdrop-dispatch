@@ -10,3 +10,7 @@ The dispatch board for the Lumisha / Foxdrop team, without Claude accounts.
 First-time setup (owner, once): open the page with `?setup` at the end of the address and choose the two codes.
 
 Files: `index.html` (the board), `firebase-config.js` (public Firebase settings), `manifest.webmanifest` + `sw.js` + icons (Windows app), `rules.json` (the database rules, already published in Firebase).
+
+Foxdrop Fetch from Nash: `extension/` holds its source files, and `foxdrop-fetch.zip` is the same files zipped for install. Change the files in `extension/`, then rebuild the zip from them.
+
+Tests: `node --test tests/board.test.js tests/fetch.test.js` runs the board's real script from `index.html` and the Fetch's `nashlib.js` against known Nash situations (Node 20 or newer, nothing to install).
