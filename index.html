@@ -859,7 +859,13 @@ $("b-wagroup").onclick=()=>{document.querySelector("details.more").open=false;
 document.addEventListener("click",e=>{const b=e.target.closest("[data-wa]");if(!b)return;e.preventDefault();const el=$(b.dataset.wa);if(!el)return;
   const t=/^(TEXTAREA|INPUT)$/.test(el.tagName)?el.value:el.textContent;
   if(el.id==="s-reply"&&/\[[a-z][a-z ]*\]/.test(t)){const h=$("s-holes");if(h&&!b._warned){b._warned=true;h.textContent="There are still blanks in [brackets]. Press WhatsApp again to send anyway.";h.className="warnt";setTimeout(()=>b._warned=false,8000);return}}
-  waOpen(t)});
+  waOpen(t);try{waReported(el,t)}catch(x){}});
+/* sharing a Report item on WhatsApp counts as reporting it: the item is marked Reported for the whole team (also any other open item
+   with exactly the same message, e.g. sent from a post) */
+function waReported(el,t){const m=/^rpm(\d+)$/.exec(el.id||""),xs=[];if(m&&REPCUR[+m[1]])xs.push(REPCUR[+m[1]]);
+  const tt=String(t||"").trim();if(tt)incidents().forEach(x=>{if(!REPD[x.key]&&String(x.msg||"").trim()===tt&&!xs.includes(x))xs.push(x)});
+  xs.forEach(x=>{if(REPD[x.key])return;repMark(x,true);const k=REPCUR.indexOf(x),b=k>=0?document.querySelector('[data-rdone2="'+k+'"]'):null;if(b){b.outerHTML='<span class="ok"><b>Reported ✓</b> (shared on WhatsApp)</span>'}});
+  if(xs.length)logAct("Shared on WhatsApp and marked reported: "+xs.map(x=>x.title).join("; ").slice(0,120))}
 
 /* ---------- Check a post ----------
    Paste a WhatsApp post (the lead's tracking list, a lane post, a DSP update) and the board checks every line against live Nash:
@@ -1728,7 +1734,7 @@ function repOpen(){REPCUR=incidents();const open=REPCUR.filter(x=>!REPD[x.key]),
   const card=(x,k)=>'<div class="repi'+(REPD[x.key]?' done':'')+'"><h3><span class="rchat '+x.chat+'">'+REPCHAT[x.chat]+'</span> '+esc(x.title)+'</h3><p class="muted">'+esc(x.why)+(REPD[x.key]?' <b>Reported by '+esc(REPD[x.key].by||"someone")+' at '+esc(clockOf(REPD[x.key].at))+' PT.</b>':'')+'</p>'+
     '<textarea id="rpm'+k+'" rows="'+Math.min(10,Math.max(3,x.msg.split("\n").length+1))+'">'+esc(x.msg)+'</textarea><div class="srow"><button class="btn" data-rcp="'+k+'">Copy</button> <button class="btn wa" data-wa="rpm'+k+'">WhatsApp</button> '+(REPD[x.key]?'<button class="btn" data-rundo="'+k+'">Not reported</button>':'<button class="btn pri" data-rdone2="'+k+'">Reported ✓</button>')+(x.id?' <button class="btn" data-go="'+esc(x.id)+'|'+x.i+'">Go to van</button>':(waves().some(w=>w[0]===x.t)?' <button class="btn" data-np="'+x.t+'">Posts</button>':''))+'</div></div>';
   const grp=(lab,xs)=>xs.length?'<h3 class="nh">'+lab+' ('+xs.length+')</h3>'+xs.map(x=>card(x,REPCUR.indexOf(x))).join(""):"";
-  showDlg("Report now",'<p class="muted">'+(mine.length?"Your DSPs: "+esc(mine.map(sn).join(", ")):"All DSPs")+' · '+esc(hm(ptNow().min))+' PT. What the team rules say must be posted now, with the message ready. Post it in the chat shown, then press <b>Reported</b> so the team knows. <button class="btn" id="rep-al">Alerts: '+(REPON?"on":"off")+'</button></p>'+
+  showDlg("Report now",'<p class="muted">'+(mine.length?"Your DSPs: "+esc(mine.map(sn).join(", ")):"All DSPs")+' · '+esc(hm(ptNow().min))+' PT. What the team rules say must be posted now, with the message ready. Press <b>WhatsApp</b> to share it (that marks it reported for the team), or post it another way and press <b>Reported</b>. <button class="btn" id="rep-al">Alerts: '+(REPON?"on":"off")+'</button></p>'+
     (open.length?grp("To post, DSP chats",open.filter(x=>x.chat==="dsp"))+grp("To post, DSP and internal chats",open.filter(x=>x.chat==="both"))+grp("To post, internal chat",open.filter(x=>x.chat==="internal")):'<p class="nok">Nothing to report right now ✓</p>')+
     (done.length?'<details class="repdone"><summary>Already reported ('+done.length+')</summary>'+done.map(x=>card(x,REPCUR.indexOf(x))).join("")+'</details>':""));
   $("rep-al").onclick=e=>{REPON=!REPON;store("fx-repalert",REPON);e.target.textContent="Alerts: "+(REPON?"on":"off")}}
@@ -1817,7 +1823,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1211.1230",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1211.1300",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
