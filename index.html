@@ -1477,7 +1477,7 @@ async function applySheet(sp,day,std){const doc={title:sp.title,file:sp.file,she
 /* ---------- Fetch from Nash (site version, Foxdrop Fetch extension) ----------
    The extension reads the route rows on the agent's own open Nash screen, the same way the Board Sync bookmark does.
    No API and nothing runs by itself: only when someone presses Fetch from Nash. */
-const FX_EXT_VER="2.1.6";
+const FX_EXT_VER="2.1.7";
 function extVer(){return document.documentElement.getAttribute("data-fx-fetch")||""}
 function verLess(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)<(y[i]||0)}return false}
 const IS_EDGE=/Edg\//.test(navigator.userAgent),EXT_PAGE=IS_EDGE?"edge://extensions":"chrome://extensions",BROWSER=IS_EDGE?"Edge":"Chrome";
@@ -1576,7 +1576,8 @@ function accCheck(data){if(!plan||data.day!==$("day").value)return;
   const onB={};rowsOf().forEach(r=>vansOf(r).forEach(v=>{if(v.j)onB[v.j]={r,v}}));
   const by={},list=[],seen=new Set(),B=c=>by[c]=by[c]||{nash:0,ok:0,bad:0,miss:0,gone:0,nid:0};let ok=0,n=0;
   R.forEach(x=>{const b=B(x.code);b.nash++;if(!x.jid){b.nid++;return}n++;seen.add(x.jid);const o=onB[x.jid];
-    if(!o){b.miss++;list.push({c:x.code,st:x.store,pt:x.min,d:x.driver,w:"in Nash ("+STAGES[x.s]+") but not on the board"});return}
+    if(!o){if(x.s===7){ok++;b.ok++;return} /* a cancelled Nash trip that is not on the board is right: cancelled trips beyond the sheet are not shown */
+      b.miss++;list.push({c:x.code,st:x.store,pt:x.min,d:x.driver,w:"in Nash ("+STAGES[x.s]+") but not on the board"});return}
     const v=o.v,w=[];if(v.s!==x.s&&!(v.s===8&&x.s<=1))w.push("step "+STAGES[v.s]+", Nash "+STAGES[x.s]);
     if(x.driver&&nrm(v.d)!==nrm(x.driver))w.push("driver "+(v.d||"none")+", Nash "+x.driver);
     if(x.stops!=null&&String(v.p||"")!==(x.done||0)+"/"+x.stops)w.push("stops "+(v.p||"none")+", Nash "+(x.done||0)+"/"+x.stops);
@@ -1941,7 +1942,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1212.1300",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1212.1315",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
