@@ -451,7 +451,9 @@ const sn=d=>SHORT[d]||d;
 let PROG_OF=null,PROG_PLAN=null;
 function progOf(){const rows=plan?plan.rows:[];if(PROG_PLAN===rows&&PROG_OF)return PROG_OF;PROG_PLAN=rows;PROG_OF={};const per={};rows.forEach(x=>{const p=x&&/^(DFS|IP)$/.test(x[8]||"")?x[8]:"";if(!p)return;(per[String(x[0])]=per[String(x[0])]||new Set()).add(p)});Object.keys(per).forEach(s=>{if(per[s].size===1)PROG_OF[s]=[...per[s]][0]});return PROG_OF}
 const prog=r=>r.pg||progOf()[r.store]||PROG_EXC[r.store+"|"+r.pt]||(r.pt>=660?"IP":"DFS");
-const ptNow=()=>{try{const p=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).formatToParts(new Date());const o={};p.forEach(x=>o[x.type]=x.value);return{day:o.year+"-"+o.month+"-"+o.day,min:(+o.hour%24)*60+ +o.minute}}catch(e){const d=new Date();return{day:d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"),min:d.getHours()*60+d.getMinutes()}}};
+/* the Pacific clock, worked out once a second (it was worked out afresh thousands of times per screen update, most of the board's drawing time) */
+let PTF=null,PTC=null;const ptNow=()=>{const sec=Math.floor(Date.now()/1000);if(PTC&&PTC.s===sec)return{day:PTC.day,min:PTC.min};const v=ptNow0();PTC={s:sec,day:v.day,min:v.min};return v};
+const ptNow0=()=>{try{PTF=PTF||new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false});const p=PTF.formatToParts(new Date());const o={};p.forEach(x=>o[x.type]=x.value);return{day:o.year+"-"+o.month+"-"+o.day,min:(+o.hour%24)*60+ +o.minute}}catch(e){const d=new Date();return{day:d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"),min:d.getHours()*60+d.getMinutes()}}};
 const tRel=(t,now)=>{const d=now-t,a=Math.abs(d),h=Math.floor(a/60),m=a%60;return "T"+(d<0?"-":"+")+(h?h+"hr"+(m?" ":""):"")+(m||!h?m+"min":"")};
 let db=null,user=null,uid=null,canPlan=false,writable=true;
 let AGX={};let plan=null,slots={},extras={},cover={},mine=[],wave="all",unsubs=[],timer=null;
@@ -464,7 +466,7 @@ $("day").value=ptNow().day;
 mine=store("fx-dsps")||[];
 const isToday=()=>ptNow().day===$("day").value;
 function note(t){const n=$("note");n.textContent=t||"";n.hidden=!t}
-function slotId(r){return r.x?"x-"+r.x:(r.store+"-"+r.pt+"-"+r.dsp).replace(/[^A-Za-z0-9_.~:@+-]+/g,"_")}
+const SIDC=new Map();function slotId(r){if(r.x)return"x-"+r.x;const k=r.store+"-"+r.pt+"-"+r.dsp;let v=SIDC.get(k);if(v===undefined){v=k.replace(/[^A-Za-z0-9_.~:@+-]+/g,"_");SIDC.set(k,v)}return v}
 function rowsOf(){const a=[],seen={};(plan?plan.rows:[]).forEach(x=>{const r={store:String(x[0]),city:x[1],dsp:x[2],state:x[3],pt:+x[4],local:x[5],hrs:x[6],vans:+x[7],pg:/^(DFS|IP)$/.test(x[8]||"")?x[8]:""};const k=r.store+"|"+r.pt+"|"+r.dsp;if(seen[k]){seen[k].vans+=r.vans;return}seen[k]=r;a.push(r)});
   Object.keys(extras).forEach(id=>{const e=extras[id];if(e&&e.store&&e.dsp&&e.pt!=null)a.push({store:String(e.store),city:e.city||"",dsp:e.dsp,state:e.state||"",pt:+e.pt,local:"",hrs:e.hrs||"",vans:Math.max(1,Math.min(20,+e.vans||1)),x:id})});return a}
 function slotVans(doc,n){let v=[];if(doc&&doc.vm&&typeof doc.vm==="object"){for(let i=0;i<n;i++)v.push(doc.vm[i]||doc.vm[String(i)]||{})}else if(doc&&Array.isArray(doc.vans))v=doc.vans.slice(0,n);while(v.length<n)v.push({});return v.map(x=>Object.assign({s:0,d:"",b:"",p:"",n:"",f:0},x))}
@@ -558,7 +560,8 @@ const NASHPROV={Global:["Fox-Drop - Global Expansion"],Arcadia:["Fox-Drop - Arca
 let PROVL={};
 function provNames(d){const c=codeOf(d),L=(NASHPROV[c]||[]).concat(PROVL[c]||[]);return [...new Set(L)]}
 /* minutes after midnight Pacific on a day -> ISO time (handles PST and PDT) */
-function ptIso(day,min){const [y,m,dd]=day.split("-").map(Number);let t=Date.UTC(y,m-1,dd)+min*60000+8*3600000;for(let k=0;k<2;k++){const p=new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).formatToParts(new Date(t)),o={};p.forEach(x=>o[x.type]=x.value);const wall=Date.UTC(+o.year,+o.month-1,+o.day,(+o.hour)%24,+o.minute),want=Date.UTC(y,m-1,dd)+min*60000;t+=want-wall}return new Date(t).toISOString()}
+const ISOC=new Map();let ISOF=null;function ptIso(day,min){const ck=day+"|"+min;if(ISOC.has(ck))return ISOC.get(ck);const v=ptIso0(day,min);ISOC.set(ck,v);return v}
+function ptIso0(day,min){const [y,m,dd]=day.split("-").map(Number);let t=Date.UTC(y,m-1,dd)+min*60000+8*3600000;ISOF=ISOF||new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false});for(let k=0;k<2;k++){const p=ISOF.formatToParts(new Date(t)),o={};p.forEach(x=>o[x.type]=x.value);const wall=Date.UTC(+o.year,+o.month-1,+o.day,(+o.hour)%24,+o.minute),want=Date.UTC(y,m-1,dd)+min*60000;t+=want-wall}return new Date(t).toISOString()}
 function nashLane(t,wnm,d){const w=(/PT/.test(wnm)?wnm:wnm+" PT"),g=nashGrp(),spec=d?{t,w,s:sn(d),c:codeOf(d),n:[sn(d),d],d:1,g}:{t,w,s:"All DSPs",g};
   const day=$("day").value,pv=d?provNames(d):[];
   const st={state:{viewId:null,timezone:"America/Los_Angeles",sortByKey:"pickupTime",sortOrder:"asc",pageSize:50,pageNumber:0,period:null,filters:{startDate:ptIso(day,t-29),endDate:new Date(Date.parse(ptIso(day,t+30))+59000).toISOString(),provider:pv.length?pv:null}},version:12};
@@ -623,16 +626,21 @@ const locLine=v=>{const L=locOf(v);return L&&L.g!=null?"GPS "+hm(L.g)+(L.dn!=nul
 var GEOC={},GEOW={};
 async function geoOf(jid){const c=GEOC[jid];if(c&&Date.now()-c.at<90000)return c.g;if(!db)return c?c.g:null;try{const d=await db.doc("days/"+$("day").value+"/locgeo/"+jid).get();const g=d.exists?d.data().g:null;GEOC[jid]={g,at:Date.now()};return g}catch(e){return c?c.g:null}}
 function mPx(lat,lng,z){const s=256*Math.pow(2,z),sn=Math.sin(lat*Math.PI/180);return[(lng+180)/360*s,(0.5-Math.log((1+sn)/(1-sn))/(4*Math.PI))*s]}
-function tileImg(u){return new Promise(res=>{const im=new Image();im.crossOrigin="anonymous";const t=setTimeout(()=>res(null),7000);im.onload=()=>{clearTimeout(t);res(im)};im.onerror=()=>{clearTimeout(t);res(null)};im.src=u})}
+const TILEC=new Map();function tileImg(u){if(TILEC.has(u))return TILEC.get(u);const p=tileImg0(u);TILEC.set(u,p);p.then(im=>{if(!im)TILEC.delete(u)});if(TILEC.size>400)TILEC.delete(TILEC.keys().next().value);return p}
+function tileImg0(u){return new Promise(res=>{const im=new Image();im.crossOrigin="anonymous";const t=setTimeout(()=>res(null),7000);im.onload=()=>{clearTimeout(t);res(im)};im.onerror=()=>{clearTimeout(t);res(null)};im.src=u})}
 const geoMi=(a,b)=>{const R=3958.8,r=x=>x*Math.PI/180,dA=r(b[0]-a[0]),dO=r(b[1]-a[1]),h=Math.sin(dA/2)**2+Math.cos(r(a[0]))*Math.cos(r(b[0]))*Math.sin(dO/2)**2;return 2*R*Math.asin(Math.min(1,Math.sqrt(h)))};
-async function locMap(r,v,what){const L=locOf(v);if(!L||!v.j)return null;const G=await geoOf(v.j);if(!G||!Array.isArray(G.d))return null;
+async function locMap(r,v,what,msg){const L=locOf(v);if(!L||!v.j)return null;const G=await geoOf(v.j);if(!G||!Array.isArray(G.d))return null;
   const W=820,H=540,TOP=62,BOT=40,D=G.d,O=Array.isArray(G.o)?G.o:[],near=O.map(o=>[o,geoMi(D,[o[1],o[2]])]).sort((a,b)=>a[1]-b[1]).slice(0,12).map(x=>x[0]),nxo=O.find(o=>o[0]===L.nx);
   const pts=[D].concat(G.p||[],(/off the route|away|store/.test(what||"")?O:near).map(o=>[o[1],o[2]]));if(nxo)pts.push([nxo[1],nxo[2]]);if(G.l)pts.push([G.l[1],G.l[2]]);if(G.s&&(geoMi(D,G.s)<4||/store/.test(what||"")))pts.push(G.s);
   /* zoom that fits the points (in between Nash's zoom steps: tiles of the next level up are drawn a little smaller) */
   const p17=pts.map(p=>mPx(p[0],p[1],17)),bw=Math.max(1,Math.max(...p17.map(p=>p[0]))-Math.min(...p17.map(p=>p[0]))),bh=Math.max(1,Math.max(...p17.map(p=>p[1]))-Math.min(...p17.map(p=>p[1])));
   const zf=Math.max(3,Math.min(16,17+Math.log2(Math.min((W-150)/bw,(H-TOP-BOT-95)/bh)))),z=Math.ceil(zf),sc=Math.pow(2,zf-z),TS=256*sc;
   const px=pts.map(p=>mPx(p[0],p[1],z).map(q=>q*sc)),xs=px.map(p=>p[0]),ys=px.map(p=>p[1]),cx=(Math.max(...xs)+Math.min(...xs))/2,cy=(Math.max(...ys)+Math.min(...ys))/2,ox=cx-W/2,oy=cy-(TOP+(H-TOP-BOT)/2);
-  const cv=document.createElement("canvas");cv.width=W;cv.height=H;const g=cv.getContext("2d");g.fillStyle="#e9e6df";g.fillRect(0,0,W,H);
+  /* the message itself is written under the map, so one paste in WhatsApp sends both (12 Dec) */
+  const mlines=[];if(msg){const mc=document.createElement("canvas").getContext("2d");mc.font="15px system-ui,sans-serif";String(msg).split("\n").forEach(par=>{if(!par.trim()){mlines.push("");return}let cur="";par.split(/\s+/).forEach(w=>{const tryl=cur?cur+" "+w:w;if(mc.measureText(tryl).width>W-32&&cur){mlines.push(cur);cur=w}else cur=tryl});mlines.push(cur)});while(mlines.length&&!mlines[mlines.length-1])mlines.pop()}
+  const MH=mlines.length?mlines.length*21+26:0;
+  const cv=document.createElement("canvas");cv.width=W;cv.height=H+MH;const g=cv.getContext("2d");g.fillStyle="#e9e6df";g.fillRect(0,0,W,H);
+
   const n=Math.pow(2,z),jobs=[];for(let tx=Math.floor(ox/TS);tx<=Math.floor((ox+W)/TS);tx++)for(let ty=Math.floor(oy/TS);ty<=Math.floor((oy+H)/TS);ty++){if(ty<0||ty>=n)continue;const wx=((tx%n)+n)%n;jobs.push(tileImg("https://tile.openstreetmap.org/"+z+"/"+wx+"/"+ty+".png").then(im=>{if(im)g.drawImage(im,tx*TS-ox,ty*TS-oy,TS+0.5,TS+0.5)}))}
   await Promise.all(jobs);g.fillStyle="rgba(255,255,255,.18)";g.fillRect(0,0,W,H);
   const P=(la,lo)=>{const p=mPx(la,lo,z);return[p[0]*sc-ox,p[1]*sc-oy]};
@@ -651,15 +659,18 @@ async function locMap(r,v,what){const L=locOf(v);if(!L||!v.j)return null;const G
   [["#dc2626","Driver"],["#ea580c","Next stop"],["#2563eb","Stops left"],["#16a34a","Last delivered"],["#111","Store",1]].forEach(([c,t,sq])=>{g.fillStyle=c;if(sq)g.fillRect(x,yy-6,12,12);else{g.beginPath();g.arc(x+6,yy,6,0,7);g.fill()}g.fillStyle="#333";g.textAlign="left";g.fillText(t,x+16,yy);x+=g.measureText(t).width+34});
   {const mpp=156543.03392*Math.cos(D[0]*Math.PI/180)/n/sc/1609.34,nice=[0.05,0.1,0.25,0.5,1,2,5,10,20,50,100].filter(m=>m/mpp<=110).pop()||0.05,len=nice/mpp;g.strokeStyle="#333";g.lineWidth=2;g.beginPath();g.moveTo(x+6,yy+5);g.lineTo(x+6,yy);g.lineTo(x+6+len,yy);g.lineTo(x+6+len,yy+5);g.stroke();g.fillStyle="#333";g.fillText(nice+" mi",x+12+len,yy)}
   g.textAlign="right";g.fillStyle="#555";g.font="11px system-ui,sans-serif";g.fillText("© OpenStreetMap contributors · Foxdrop",W-10,yy);
+  if(MH){g.fillStyle="#fff";g.fillRect(0,H,W,MH);g.fillStyle="#ddd";g.fillRect(0,H,W,1);g.fillStyle="#1a1a1a";g.font="15px system-ui,sans-serif";g.textAlign="left";g.textBaseline="top";mlines.forEach((l,i)=>g.fillText(l,16,H+14+i*21))}
   return cv}
 window.__locMap=locMap;const cvBlob=cv=>new Promise(res=>{try{cv.toBlob(b=>res(b),"image/png")}catch(e){res(null)}});
-async function copyImg(blobOrPromise){try{await navigator.clipboard.write([new ClipboardItem({"image/png":blobOrPromise})]);return true}catch(e){return false}}
+async function copyImg(blobOrPromise,text){try{const it={"image/png":blobOrPromise};if(text)it["text/plain"]=new Blob([text],{type:"text/plain"});await navigator.clipboard.write([new ClipboardItem(it)]);return true}catch(e){if(text){try{await navigator.clipboard.write([new ClipboardItem({"image/png":blobOrPromise})]);return true}catch(z){}}return false}}
+/* a Report item's map with the message as it is in its box now (drawn again if the agent edited it) */
+async function mapBlobFor(x,text){const r=rowsOf().find(q=>slotId(q)===x.id),v=r?vansOf(r)[x.i]:null;if(!v)return null;const cv=await locMap(r,v,x.mpw||"",text);const b=cv?await cvBlob(cv):null;if(b){x._blob=b;x._drawn=text}return b}
 /* a Report item's map: drawn into its card, kept as a picture for Copy map and for WhatsApp */
 async function repMap(k){const x=REPCUR[k],box=$("rmap"+k);if(!x||!box)return;const r=rowsOf().find(q=>slotId(q)===x.id),v=r?vansOf(r)[x.i]:null;if(!v){box.innerHTML='<span class="muted">Map not available.</span>';return}
-  box.innerHTML='<span class="muted">Drawing the map...</span>';let cv=null;try{cv=await locMap(r,v,x.mpw||"")}catch(e){}
+  box.innerHTML='<span class="muted">Drawing the map...</span>';const ta=$("rpm"+k),txt=ta?ta.value:x.msg;let cv=null;try{cv=await locMap(r,v,x.mpw||"",txt)}catch(e){}
   if(!cv){box.innerHTML='<span class="muted">No map yet: the driver\'s location is read for routes that may need it, within about 5 minutes.</span>';return}
-  const b=await cvBlob(cv);x._blob=b;const u=b?URL.createObjectURL(b):cv.toDataURL();
-  box.innerHTML='<img src="'+u+'" alt="Map of the driver\'s location and the stops" style="width:100%;max-width:560px;border-radius:8px;border:1px solid var(--line);display:block;margin:6px 0"><button class="btn" data-rmcp="'+k+'">Copy map</button> <a class="btn" download="driver-location-'+esc(String(r.store))+'.png" href="'+u+'">Save picture</a> <span class="muted">WhatsApp sends the map with the message.</span>'}
+  const b=await cvBlob(cv);x._blob=b;x._drawn=txt;const u=b?URL.createObjectURL(b):cv.toDataURL();
+  box.innerHTML='<img src="'+u+'" alt="Map of the driver\'s location and the stops" style="width:100%;max-width:560px;border-radius:8px;border:1px solid var(--line);display:block;margin:6px 0"><button class="btn" data-rmcp="'+k+'">Copy map</button> <a class="btn" download="driver-location-'+esc(String(r.store))+'.png" href="'+u+'">Save picture</a> <span class="muted">The message is written under the map: WhatsApp sends both with one paste.</span>'}
 function idleOf(v){if(!isToday()||v.la==null||v.s!==5)return null;const m=/^(\d+)\s*\//.exec(v.p||""),cur=m?+m[1]:null,still=v.dd!=null&&cur!=null&&cur===+v.dd;if(!still&&cur!=null&&v.dd!=null&&cur>+v.dd)return null; /* a delivery was made after the last stop list read: the gap has ended, wait for the next read */
   const ref=still||v.da==null?ptNow().min:v.da,g=ref-v.la;return g>=0?g:null}
 function zeroOf(r,v){if(!isToday()||v.s!==5)return false;const m=/^0\s*\//.exec(v.p||"");return !!m&&(v.da!=null?v.da:ptNow().min)-vanT(r,v)>=90}
@@ -910,17 +921,17 @@ function waPicker(t){const u="https://wa.me/?text="+encodeURIComponent(t);
   if(u.length>12000){showDlg("Too long for one WhatsApp link",'<p>It is copied. Open WhatsApp, pick the chat and press Ctrl+V.</p><pre class="copy">'+esc(t)+'</pre>');return}
   if(waGo(u))return;showDlg("Open WhatsApp",'<p>The text is copied. <a class="btn wa" href="'+esc(u)+'" target="_blank" rel="noopener">Open WhatsApp</a></p><p class="muted">If WhatsApp opens without the text, press Ctrl+V in the chat.</p>')}
 /* a Report item with a map: the picture goes on the clipboard first (WhatsApp shows it with a caption box), then the message as its caption */
-async function waOpenMap(t,img){const back=$("dlg").open&&DLGRE?{fn:DLGRE,t:$("dlg-t").textContent}:null;
-  const ok=await copyImg(img);if(!ok){waOpen(t);notify("The map could not be copied here. Use Save picture under the map and attach it.");return}
+async function waOpenMap(t,imgP){const back=$("dlg").open&&DLGRE?{fn:DLGRE,t:$("dlg-t").textContent}:null;
+  const pb=Promise.resolve(imgP).then(b=>{if(!b)throw new Error("no map");return b});const ok=await copyImg(pb,t);const img=ok?await pb.catch(()=>null):null;if(!ok||!img){waOpen(t);notify("No map for this one yet, so the message went as text.");return}
   const grp=!!(WAG&&WAG.code),nm=grp?esc(WAG.name||"the team group"):"the chat",mode=grp?waMode():"pick",u=URL.createObjectURL(img);
   if(mode==="pick"){const w="https://wa.me/?text="+encodeURIComponent(t);waGo(w)}else waGo(waGroupUrl(mode||"app"));
   showDlg("Send the map and message",'<p class="ok"><b>The map is copied.</b> '+(mode==="pick"?'WhatsApp is opening its chat list with the message typed in.':nm+' is opening in '+(mode==="web"?"WhatsApp Web":"WhatsApp")+'.')+'</p>'+
-    (mode==="pick"?'<ol style="font-size:1.05em"><li>Pick '+nm+'. The message is already typed in the box.</li><li>Press <b>Ctrl+V</b>: the map opens. Press <b>Enter</b> to send it.</li><li>Press <b>Enter</b> again to send the message.</li></ol>'
-      :'<ol style="font-size:1.05em"><li>In the group, click the message box and press <b>Ctrl+V</b>: the map opens with a caption box.</li><li>Press <button class="btn pri" id="wa-cpm">Copy the message</button> here, click the caption box in WhatsApp, press <b>Ctrl+V</b>, then <b>Enter</b>.</li></ol>')+
+    (mode==="pick"?'<p style="font-size:1.1em">Pick '+nm+', press <b>Ctrl+V</b>, then <b>Enter</b>. The message is written on the map picture.</p>'
+      :'<p style="font-size:1.1em">In the group, click the message box, press <b>Ctrl+V</b>, then <b>Enter</b>. The message is written on the map picture, so that one paste sends both.</p><p class="muted">Want the message as text too? <button class="sbtn" id="wa-cpm">Copy the message</button> and paste it as the caption.</p>')+
     '<p>'+(back?'<button class="btn" id="wa-back">← Back to '+esc(back.t.replace(/^Report now$/,"Report"))+'</button> ':'')+'<button class="btn" id="wa-cpi">Copy the map again</button> '+(grp&&mode!=="pick"?'<button class="btn" id="wa-again">Open the group again</button>':'')+'</p>'+
     '<img src="'+u+'" alt="The map" style="width:100%;max-width:420px;border-radius:8px;border:1px solid var(--line);display:block"><pre class="copy" style="max-height:140px;overflow:auto">'+esc(t)+'</pre>');
   const cm=$("wa-cpm");if(cm)cm.onclick=async()=>{try{await navigator.clipboard.writeText(t);cm.textContent="Message copied"}catch(e){cm.textContent="Select the text below, Ctrl+C"}};
-  $("wa-cpi").onclick=async e=>{const b=e.currentTarget;b.textContent=(await copyImg(img))?"Map copied":"Could not copy";setTimeout(()=>b.textContent="Copy the map again",1800)};
+  $("wa-cpi").onclick=async e=>{const b=e.currentTarget;b.textContent=(await copyImg(img,t))?"Map copied":"Could not copy";setTimeout(()=>b.textContent="Copy the map again",1800)};
   const ag=$("wa-again");if(ag)ag.onclick=()=>waGo(waGroupUrl(mode||"app"));const bb=$("wa-back");if(bb&&back)bb.onclick=()=>back.fn()}
 function waOpen(t,o){t=String(t||"").trim();if(!t)return;if(o&&o.img)return waOpenMap(t,o.img);const back=$("dlg").open&&DLGRE?{fn:DLGRE,t:$("dlg-t").textContent}:null;const backBtn=back?'<button class="btn pri" id="wa-back">← Back to '+esc(back.t.replace(/^Copy list · .*/,"Copy list").replace(/^Report now$/,"Report"))+'</button> ':"";const wireBack=()=>{const b=$("wa-back");if(b&&back)b.onclick=()=>back.fn()};try{navigator.clipboard.writeText(t).catch(()=>{})}catch(e){}
   if(!WAG||!WAG.code){waPicker(t);return}
@@ -947,7 +958,7 @@ $("b-wagroup").onclick=()=>{document.querySelector("details.more").open=false;
 document.addEventListener("click",e=>{const b=e.target.closest("[data-wa]");if(!b)return;e.preventDefault();const el=$(b.dataset.wa);if(!el)return;
   const t=/^(TEXTAREA|INPUT)$/.test(el.tagName)?el.value:el.textContent;
   if(el.id==="s-reply"&&/\[[a-z][a-z ]*\]/.test(t)){const h=$("s-holes");if(h&&!b._warned){b._warned=true;h.textContent="There are still blanks in [brackets]. Press WhatsApp again to send anyway.";h.className="warnt";setTimeout(()=>b._warned=false,8000);return}}
-  {const m=/^rpm(\d+)$/.exec(el.id||""),x=m?REPCUR[+m[1]]:null;if(x&&x._blob){waOpen(t,{img:x._blob});try{waReported(el,t)}catch(z){}return}}
+  {const m=/^rpm(\d+)$/.exec(el.id||""),x=m?REPCUR[+m[1]]:null;if(x&&x.mp&&locOf((()=>{const r=rowsOf().find(q=>slotId(q)===x.id);return r?vansOf(r)[x.i]:null})())){const pb=x._blob&&x._drawn===t?Promise.resolve(x._blob):mapBlobFor(x,t);waOpen(t,{img:pb});try{waReported(el,t)}catch(z){}return}}
   waOpen(t);try{waReported(el,t)}catch(x){}});
 /* sharing a Report item on WhatsApp counts as reporting it: the item is marked Reported for the whole team (also any other open item
    with exactly the same message, e.g. sent from a post) */
@@ -1617,7 +1628,7 @@ setInterval(()=>{const t=ptNow();if(followDay&&t.day!==$("day").value&&t.min>=30
 /* ---------- needs attention, reminders, team notes, hand over, recent changes ---------- */
 const BASE_TITLE=document.title;
 function setHTML(el,html){if(!el||el.__h===html)return;el.__h=html;el.innerHTML=html}
-const clockOf=iso=>{try{return new Date(iso).toLocaleTimeString("en-US",{timeZone:"America/Los_Angeles",hour:"numeric",minute:"2-digit"})}catch(e){return""}};
+let CLKF=null;const clockOf=iso=>{try{CLKF=CLKF||new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",hour:"numeric",minute:"2-digit"});return CLKF.format(new Date(iso))}catch(e){return""}};
 
 
 /* ---------- Status filter + Copy for WhatsApp (asked for 6 Dec) ---------- */
@@ -1847,7 +1858,7 @@ function repOpen(){setTimeout(()=>{if(DLGRE===null&&$("dlg").open&&$("dlg-t").te
   REPCUR.forEach((x,k)=>{if(x.mp&&/^loc\|/.test(x.key)&&!REPD[x.key])repMap(k)})}
 async function repMark(x,on){if(!db||!writable){notify("This view can't save to the shared board.");return}const ref=db.doc("days/"+$("day").value+"/reported/"+x.key);
   try{if(on){REPD[x.key]={by:me||"",at:new Date().toISOString(),chat:x.chat,title:x.title};await ref.set(REPD[x.key])}else{delete REPD[x.key];await ref.delete()}}catch(e){notify("Could not save: "+String(e&&e.message||e).slice(0,80))}drawRep()}
-$("dlg-b").addEventListener("click",async e=>{{const m=e.target.closest("[data-rmap]");if(m){repMap(+m.dataset.rmap);return}const q=e.target.closest("[data-rmcp]");if(q){const x=REPCUR[+q.dataset.rmcp];const ok=x&&x._blob?await copyImg(x._blob):false;q.textContent=ok?"Map copied":"Use Save picture";setTimeout(()=>q.textContent="Copy map",2000);return}}const c=e.target.closest("[data-rcp]");if(c){const t=$("rpm"+c.dataset.rcp);try{await navigator.clipboard.writeText(t.value);c.textContent="Copied"}catch(x){t.select();c.textContent="Press Ctrl+C"}setTimeout(()=>c.textContent="Copy",1500);return}
+$("dlg-b").addEventListener("click",async e=>{{const m=e.target.closest("[data-rmap]");if(m){repMap(+m.dataset.rmap);return}const q=e.target.closest("[data-rmcp]");if(q){const x=REPCUR[+q.dataset.rmcp];const ta=$("rpm"+q.dataset.rmcp),tx=ta?ta.value:"";const ok=x?await copyImg(x._blob&&x._drawn===tx?Promise.resolve(x._blob):mapBlobFor(x,tx),tx):false;q.textContent=ok?"Map copied":"Use Save picture";setTimeout(()=>q.textContent="Copy map",2000);return}}const c=e.target.closest("[data-rcp]");if(c){const t=$("rpm"+c.dataset.rcp);try{await navigator.clipboard.writeText(t.value);c.textContent="Copied"}catch(x){t.select();c.textContent="Press Ctrl+C"}setTimeout(()=>c.textContent="Copy",1500);return}
   const d=e.target.closest("[data-rdone2]");if(d){const x=REPCUR[+d.dataset.rdone2];if(x){await repMark(x,true);repOpen()}return}
   const u=e.target.closest("[data-rundo]");if(u){const x=REPCUR[+u.dataset.rundo];if(x){await repMark(x,false);repOpen()}return}});
 function drawRep(){const n=REPSEEN?incidents().filter(x=>!REPD[x.key]).length:0;["rep-n"].forEach(i=>{const b=$(i);if(b){b.textContent=n;b.hidden=!n}})}
@@ -1930,7 +1941,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1212.1130",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1212.1200",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
