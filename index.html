@@ -601,10 +601,26 @@ function card(r){const v=vansOf(r),id=slotId(r),lo=localLabel(r.local);
 const openEdit={},openLane={};
 /* minutes since the last delivery. When Nash's count for the route has not moved since the details were read, the driver
    has done nothing since, so the time runs on to now without reading the details again */
+/* driver location (Fetch 2.1.0): where the driver's GPS is against the route's stops, read from each route's Nash page.
+   LOCM[job] = [job, GPS minute, mi to next stop x10, next stop #, mi off the route x10, mi from store x10, min parked, mi to next stop at the read before x10, stops left, read minute] */
+var LOCM={};
+function locOf(v){if(!v||!v.j||!isToday())return null;const a=LOCM[v.j];if(!Array.isArray(a)||a[9]==null)return null;const now=ptNow().min,age=(now-a[9]+1440)%1440;if(age>35)return null;
+  const t=x=>x==null?null:x/10;return{g:a[1],age:a[1]==null?null:(now-a[1]+1440)%1440,dn:t(a[2]),nx:a[3],cor:t(a[4]),ds:t(a[5]),pk:a[6],dn0:t(a[7]),left:a[8]}}
+const mi=x=>x==null?"?":(x<10?x.toFixed(1):Math.round(x))+" mi";
+/* what the location shows that the DSP should be asked about, worst first */
+function locFlags(r,v){const L=locOf(v);if(!L||v.s!==5||codeOf(r.dsp)==="LMS"||(L.left!=null&&L.left<1))return[];const out=[],at=L.g!=null?hm(L.g)+" PT":"",nx=L.nx!=null?"Stop "+L.nx:"the next stop";
+  const done=(()=>{const m=/^(\d+)\s*\//.exec(v.p||"");return m?+m[1]:0})();
+  if(L.age!=null&&L.age>=15){out.push({k:"nl",b:Math.floor((L.age-15)/15),t:"GPS not updating for "+L.age+" min",m:"the driver's location in Nash has not updated for "+L.age+" min (last at "+at+"). Please ask the driver to keep the Nash app open with location on."});return out}
+  if(L.ds!=null&&L.ds<=0.3&&done>0&&L.left!=null&&L.left>=3)out.push({k:"st",b:Math.floor((L.g||0)/30),t:"back at the store, "+L.left+" stops left",m:"the driver's GPS shows them back at the store with "+L.left+" stops still to deliver (as of "+at+"). Please check with the driver."});
+  if(L.cor!=null&&L.cor>=2)out.push({k:"off",b:Math.floor((L.g||0)/15),t:mi(L.cor)+" off the route",m:"the driver's GPS shows them about "+mi(L.cor)+" away from the route as of "+at+" ("+nx+" is "+mi(L.dn)+" away). Please check with the driver and confirm they are heading to "+nx+"."});
+  else if(L.dn0!=null&&L.dn!=null&&L.dn-L.dn0>=0.5&&L.dn>=1)out.push({k:"away",b:Math.floor((L.g||0)/15),t:"driving away from "+nx+" ("+mi(L.dn0)+" to "+mi(L.dn)+")",m:"the driver's GPS shows them moving away from "+nx+" (it was "+mi(L.dn0)+" away, now "+mi(L.dn)+" as of "+at+"). Please check the driver is on the way."});
+  if(L.pk!=null&&L.pk>=15&&L.dn!=null&&L.dn>=0.2)out.push({k:"pk",b:Math.floor((L.pk-15)/15),t:"parked "+L.pk+" min, "+mi(L.dn)+" from "+nx,m:"the driver has not moved for "+L.pk+" min (as of "+at+"), "+mi(L.dn)+" from "+nx+". Please check if everything is alright or if the driver needs help."});
+  return out}
+const locLine=v=>{const L=locOf(v);return L&&L.g!=null?"GPS "+hm(L.g)+(L.dn!=null&&L.nx!=null?", "+mi(L.dn)+" from Stop "+L.nx:""):""};
 function idleOf(v){if(!isToday()||v.la==null||v.s!==5)return null;const m=/^(\d+)\s*\//.exec(v.p||""),cur=m?+m[1]:null,still=v.dd!=null&&cur!=null&&cur===+v.dd;if(!still&&cur!=null&&v.dd!=null&&cur>+v.dd)return null; /* a delivery was made after the last stop list read: the gap has ended, wait for the next read */
   const ref=still||v.da==null?ptNow().min:v.da,g=ref-v.la;return g>=0?g:null}
 function zeroOf(r,v){if(!isToday()||v.s!==5)return false;const m=/^0\s*\//.exec(v.p||"");return !!m&&(v.da!=null?v.da:ptNow().min)-vanT(r,v)>=90}
-function vinfo(v,r){const bits=[];let remDue=false;if(v.rm){remDue=Date.parse(v.rm)<=Date.now();bits.push((remDue?"Reminder due: ":"Reminder "+clockOf(v.rm)+": ")+(v.rn||"follow up")+(v.rw&&v.rw!==me?" ("+v.rw+")":""))}const k=r?riskOf(r,v):null;if(k)bits.push("HIGH RISK: "+k.why+(k.pace?", pace "+k.pace:""));if(r&&zeroOf(r,v))bits.push("0 delivered");if(v.bp&&v.bp!==v.b)bits.push("BAY CHANGED: #"+v.bp+" to #"+v.b+(v.bt!=null?" at "+hm(v.bt):""));if(r&&lateOf(r,v))bits.push("CREATED LATE: "+lateSteps(v));if(lowStops(v))bits.push("ONLY "+v.ts+" STOP"+(v.ts>1?"S":"")+" (low stop route)");if(v.rt)bits.push(v.rt+" returned");{const bs=badStops(v);if(bs.length)bits.push("REASON NOT ACCEPTED: "+bs.map(x=>"#"+x.n+" "+x.t).join(", "))}if(v.fa)bits.push(v.fa+" failed");if(v.la!=null)bits.push("last stop "+(v.ls?"#"+v.ls+" ":"")+"at "+hm(v.la));const idle=idleOf(v);if(idle!=null&&idle>=30)bits.push("no movement "+idle+" min");
+function vinfo(v,r){const bits=[];let remDue=false;if(v.rm){remDue=Date.parse(v.rm)<=Date.now();bits.push((remDue?"Reminder due: ":"Reminder "+clockOf(v.rm)+": ")+(v.rn||"follow up")+(v.rw&&v.rw!==me?" ("+v.rw+")":""))}const k=r?riskOf(r,v):null;if(k)bits.push("HIGH RISK: "+k.why+(k.pace?", pace "+k.pace:""));if(r&&zeroOf(r,v))bits.push("0 delivered");if(v.bp&&v.bp!==v.b)bits.push("BAY CHANGED: #"+v.bp+" to #"+v.b+(v.bt!=null?" at "+hm(v.bt):""));if(r&&lateOf(r,v))bits.push("CREATED LATE: "+lateSteps(v));{const ll=locLine(v);if(ll)bits.push(ll);if(r)locFlags(r,v).forEach(f=>bits.push("LOCATION: "+f.t.toUpperCase()))}if(lowStops(v))bits.push("ONLY "+v.ts+" STOP"+(v.ts>1?"S":"")+" (low stop route)");if(v.rt)bits.push(v.rt+" returned");{const bs=badStops(v);if(bs.length)bits.push("REASON NOT ACCEPTED: "+bs.map(x=>"#"+x.n+" "+x.t).join(", "))}if(v.fa)bits.push(v.fa+" failed");if(v.la!=null)bits.push("last stop "+(v.ls?"#"+v.ls+" ":"")+"at "+hm(v.la));const idle=idleOf(v);if(idle!=null&&idle>=30)bits.push("no movement "+idle+" min");
   return bits.length?'<div class="vinfo'+((idle!=null&&idle>=30)||k||remDue||(r&&zeroOf(r,v))?' late':'')+'" title="From Nash (Foxdrop Stops), read at '+(v.da!=null?hm(v.da):"?")+' PT">'+esc(bits.join(" · "))+'</div>':''}
 
 function nowWave(){if(!isToday())return null;const now=ptNow().min,ws=waves().map(w=>w[0]);return ws.find(t=>now<t+60)??null}
@@ -1393,7 +1409,7 @@ async function applySheet(sp,day,std){const doc={title:sp.title,file:sp.file,she
 /* ---------- Fetch from Nash (site version, Foxdrop Fetch extension) ----------
    The extension reads the route rows on the agent's own open Nash screen, the same way the Board Sync bookmark does.
    No API and nothing runs by itself: only when someone presses Fetch from Nash. */
-const FX_EXT_VER="2.0.9";
+const FX_EXT_VER="2.1.0";
 function extVer(){return document.documentElement.getAttribute("data-fx-fetch")||""}
 function verLess(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)<(y[i]||0)}return false}
 const IS_EDGE=/Edg\//.test(navigator.userAgent),EXT_PAGE=IS_EDGE?"edge://extensions":"chrome://extensions",BROWSER=IS_EDGE?"Edge":"Chrome";
@@ -1468,7 +1484,7 @@ async function autoTick(){const m=autoMin();
   /* the computer that reads Nash picks up a newer Foxdrop Fetch by itself once its files are in place (at most once every 30 minutes per version) */
   if(verLess(extVer(),FX_EXT_VER)&&!verLess(extVer(),"1.2.2")){try{const k="fx-selfreload-"+FX_EXT_VER,t=+(localStorage.getItem(k)||0);if(Date.now()-t>1800000){localStorage.setItem(k,String(Date.now()));window.postMessage({fxFetch:"reload"},location.origin);return false}}catch(e){}}
   return true}
-let autoHad=false;
+let autoHad=false,autoLocJ="";
 async function autoApply(r){autoLast={at:Date.now(),pt:ptNow().min,ok:!!(r&&r.ok),msg:(r&&r.msg)||""};
   if(r&&r.ok)autoHad=true;
   if(!r||!r.ok||!r.text){if(autoHad||!/No route rows/i.test((r&&r.msg)||""))logRead({ok:0,m:String((r&&r.msg)||"no answer").slice(0,140)});drawAutoSt();return}
@@ -1476,6 +1492,7 @@ async function autoApply(r){autoLast={at:Date.now(),pt:ptNow().min,ok:!!(r&&r.ok
   if(data.day!==$("day").value||!plan){autoLast.msg="skipped, the board shows another day";drawAutoSt();return}
   if(bulk){autoLast.msg="skipped, a save was running";drawAutoSt();return}
   try{const add={};let nw=false;data.r.forEach(a=>{const raw=String(a[11]||"").trim();if(!raw)return;const c=a[1];if(provNames(c).includes(raw))return;(add[c]=add[c]||new Set(PROVL[c]||[])).add(raw);nw=true});if(nw&&db&&writable){const m=Object.assign({},PROVL);Object.keys(add).forEach(c=>m[c]=[...add[c]]);PROVL=m;db.doc("days/"+data.day+"/meta/prov").set({m,at:new Date().toISOString()}).catch(()=>{})}}catch(e){}
+  try{if(Array.isArray(data.lc)&&db&&writable){const j=JSON.stringify(data.lc);if(j!==autoLocJ){autoLocJ=j;LOCM={};data.lc.forEach(a=>{if(a&&a[0])LOCM[a[0]]=a});db.doc("days/"+data.day+"/meta/loc").set({r:data.lc,at:new Date().toISOString(),by:me||""}).catch(()=>{})}}}catch(e){}
   const pl=planNash(data);pl.quiet=true;pl.auto=true;const m={textContent:""};
   await applyNash(pl,m);
   try{await db.doc("days/"+data.day+"/meta/fetcher").set({dev:DEV,by:me||"",at:new Date().toISOString(),every:autoMin()})}catch(e){}
@@ -1527,6 +1544,7 @@ function listen(){unsubs.forEach(u=>u());unsubs=[];PREVS={};CHG={};slots={};serv
   unsubs.push(db.collection("days/"+day+"/extras").onSnapshot(s=>{extras={};s.docs.forEach(d=>extras[d.id]=d.data());drawChips();renderSoon()},()=>{}));
   dayPlan=null;usePlan();unsubs.push(db.doc("days/"+day+"/meta/plan").onSnapshot(s=>{dayPlan=s.exists?s.data():null;usePlan()},()=>{}));
   unsubs.push(db.doc("days/"+day+"/meta/nash").onSnapshot(s=>{nashMeta=s.exists?s.data():null;drawSync()},()=>{}));
+  LOCM={};unsubs.push(db.doc("days/"+day+"/meta/loc").onSnapshot(d=>{const x=d.exists&&d.data();LOCM={};if(x&&Array.isArray(x.r))x.r.forEach(a=>{if(Array.isArray(a)&&a[0])LOCM[a[0]]=a});renderSoon()},()=>{}));
   unsubs.push(db.doc("days/"+day+"/meta/prov").onSnapshot(d=>{PROVL=(d.exists&&d.data()&&d.data().m)||{};renderSoon()},()=>{}));
   unsubs.push(db.collection("days/"+day+"/agents").onSnapshot(s=>{AGX={};s.docs.forEach(d=>{const x=d.data();if(x&&x.agent)AGX[x.agent]=x});try{drawWho()}catch(e){}},()=>{}));setTimeout(agentPing,5000);
   let firstCover=true;unsubs.push(db.collection("days/"+day+"/cover").onSnapshot(s=>{cover={};s.docs.forEach(d=>{const x=d.data();if(x&&x.dsp&&x.agent)(cover[x.dsp]=cover[x.dsp]||[]).push(x.agent)});
@@ -1602,7 +1620,8 @@ function copyList(t,d,btn,sel,opt){const qq=$("q").value.trim(),allW=waves(qq?ma
   $("dlg-b").querySelectorAll("[data-cpt]").forEach(b=>b.onclick=()=>{const v=b.dataset.cpt;let ns;if(v==="all")ns=sel.length===allW.length?[t]:allW.map(w=>w[0]);else{const n=+v;ns=sel.includes(n)?sel.filter(x=>x!==n):sel.concat(n);if(!ns.length)ns=[n]}copyList(t,d,btn,ns,picked)});
   $("cpl-copy").onclick=e=>copyText(pre.value,e.currentTarget).then(()=>{const s=$("cpl-st");if(s)s.textContent="Copied. Paste it with Ctrl+V."})}
 async function copyText(t,btn){try{await navigator.clipboard.writeText(t);if(btn){const o=btn.textContent;btn.textContent="Copied";setTimeout(()=>btn.textContent=o,1500)}}catch(e){showDlg("Copy this",'<pre class="copy">'+esc(t)+'</pre><p class="muted">Select it and press Ctrl+C.</p>')}}
-function noMoveMsg(r,v,idle){if(idle!=null&&idle>=40)return "Hello team,\n"+sn(r.dsp)+" - "+r.store+" - "+(v.d||"driver?")+" |\nFollowing up: still no delivery for "+idle+" min"+(v.la!=null?" since the last one at "+(v.ls?"Stop "+v.ls+" ":"")+hm(v.la)+" PT":"")+(v.p?" ("+v.p+")":"")+". Please share an update on the driver, or let us know if assistance is needed.\nThank you";
+function noMoveMsg(r,v,idle){const m=noMoveMsg0(r,v,idle),L=locOf(v);if(!L||L.g==null)return m;const ln="Driver's last GPS: "+hm(L.g)+" PT"+(L.dn!=null&&L.nx!=null?", "+mi(L.dn)+" from Stop "+L.nx:"")+".";return /\nThank you$/.test(m)?m.replace(/\nThank you$/,"\n"+ln+"\nThank you"):m+"\n"+ln}
+function noMoveMsg0(r,v,idle){if(idle!=null&&idle>=40)return "Hello team,\n"+sn(r.dsp)+" - "+r.store+" - "+(v.d||"driver?")+" |\nFollowing up: still no delivery for "+idle+" min"+(v.la!=null?" since the last one at "+(v.ls?"Stop "+v.ls+" ":"")+hm(v.la)+" PT":"")+(v.p?" ("+v.p+")":"")+". Please share an update on the driver, or let us know if assistance is needed.\nThank you";
   return "Hello team,\n"+sn(r.dsp)+" - "+r.store+" - "+(v.d||"driver?")+" |\nFlagging as there's no movement for more than "+(idle!=null&&idle>=30?idle+" min":"30 min")+" now"+(v.la!=null?", since the last delivery at "+(v.ls?"Stop "+v.ls+" ":"")+hm(v.la)+" PT":"")+", please let us know if assistance is needed.\nThank you"}
 /* Everything that is late or due soon on the DSPs this agent has picked, using the same clock rules as the lane checklist. */
 /* the hour a van is really due: its plan time, or the hour Nash created it for when that differs ("Nash 1:45 PM" on a 12 PM van) */
@@ -1729,6 +1748,7 @@ function incidents(){const out=[];if(!plan||!isToday())return out;const now=ptNo
   const RK={};
   waves().forEach(([,list])=>list.forEach(r=>vansOf(r).forEach((v,i)=>{const id=slotId(r),d=sn(r.dsp),t=vanT(r,v),who=r.store+(r.vans>1?" van "+(i+1):"")+" · "+(v.d||r.city),base={id,i,t,dsp:d};
     const idle=idleOf(v);if(idle!=null&&idle>=30&&codeOf(r.dsp)!=="LMS")add(Object.assign({},base,{key:"nm|"+id+"|"+i+"|"+(v.la||0)+"|"+Math.floor((idle-30)/10),chat:"dsp",due:now-(idle-30)%10,title:who+": no delivery for "+idle+" min"+(v.la!=null?" (last "+(v.ls?"#"+v.ls+" ":"")+"at "+hm(v.la)+")":""),why:"A gap between two deliveries is flagged at 30 minutes, then again every 10 minutes while it lasts (40, 50, 60...). LMS is not flagged for this (co-mingle clause).",msg:noMoveMsg(r,v,idle)}));
+    locFlags(r,v).forEach(f=>add(Object.assign({},base,{key:"loc|"+f.k+"|"+(v.j||id+"#"+i)+"|"+f.b,chat:"dsp",due:now,title:who+": "+f.t,why:"From the driver's GPS in Nash against the route's stops: off the route (2+ mi), driving away from the next stop, parked 15+ min away from a stop, back at the store with stops left, or GPS not updating for 15+ min. Asks again every 15 minutes while it lasts. LMS is not flagged (co-mingle clause).",msg:sn(r.dsp)+" - "+r.store+" - "+(v.d||"driver?")+" ("+(v.p||"")+") | "+f.m+"\nThank you"})));
     const dm=dispMin(v),sm=scanMin(v);
     if(v.s===4&&scanFull(v)&&((sm!=null&&(sm>=5||(v.scx&&dm!=null&&dm>=10)))||(sm==null&&dm!=null&&dm>=10))){const bk=Math.floor(Math.max(0,(sm!=null?sm-5:dm-10))/15);add(Object.assign({},base,{key:"scn|"+id+"|"+i+"|"+(v.sc!=null?v.sc:"d"+v.ds)+"|"+bk,chat:"dsp",due:now,title:who+": all scanned ("+v.p+") "+(sm==null?"while dispensing "+dm+" min":v.scx?"since before "+hm(v.sc):sm+" min ago")+", still at the store",why:"A driver who has scanned every package should mark Pickup Complete and depart. Flagged 5 minutes after the last scan (at once if already dispensing 10+ minutes); asks again every 15 minutes.",msg:dispMsg(r,v)}))}
     else if(v.s===4&&((dm!=null&&dm>=30)||((dm==null||v.dsx)&&now>=t+30))){const bk=dm!=null?Math.floor((dm-30)/15):0;add(Object.assign({},base,{key:"disp|"+id+"|"+i+"|"+(v.ds||0)+"|"+bk,chat:"dsp",due:now,title:who+": dispensing "+(dm!=null&&!v.dsx?dm+" min ("+dispSince(v)+")":v.ds!=null?dispSince(v):"since before "+hm(t+30))+(v.p?", "+v.p:""),why:"Stuck at the store 30 minutes or more: a last 5 minute window, then fail the missing packages as Package Not Found and depart. Over a quarter missing: hold and check with us. Asks again every 15 minutes.",msg:dispMsg(r,v)}))}
@@ -1851,7 +1871,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1212.0900",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1212.0930",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
