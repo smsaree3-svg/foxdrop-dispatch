@@ -617,6 +617,49 @@ function locFlags(r,v){const L=locOf(v);if(!L||v.s!==5||codeOf(r.dsp)==="LMS"||(
   if(L.pk!=null&&L.pk>=15&&L.dn!=null&&L.dn>=0.2)out.push({k:"pk",b:Math.floor((L.pk-15)/15),t:"parked "+L.pk+" min, "+mi(L.dn)+" from "+nx,m:"the driver has not moved for "+L.pk+" min (as of "+at+"), "+mi(L.dn)+" from "+nx+". Please check if everything is alright or if the driver needs help."});
   return out}
 const locLine=v=>{const L=locOf(v);return L&&L.g!=null?"GPS "+hm(L.g)+(L.dn!=null&&L.nx!=null?", "+mi(L.dn)+" from Stop "+L.nx:""):""};
+/* ---------- the driver's location as a picture (12 Dec): a map with the driver, the GPS trail, the next stop, the stops left, the last
+   stop done and the store, for the location and delivery-gap messages. The map tiles are OpenStreetMap's; without them the points are
+   still drawn on a plain background. */
+var GEOC={},GEOW={};
+async function geoOf(jid){const c=GEOC[jid];if(c&&Date.now()-c.at<90000)return c.g;if(!db)return c?c.g:null;try{const d=await db.doc("days/"+$("day").value+"/locgeo/"+jid).get();const g=d.exists?d.data().g:null;GEOC[jid]={g,at:Date.now()};return g}catch(e){return c?c.g:null}}
+function mPx(lat,lng,z){const s=256*Math.pow(2,z),sn=Math.sin(lat*Math.PI/180);return[(lng+180)/360*s,(0.5-Math.log((1+sn)/(1-sn))/(4*Math.PI))*s]}
+function tileImg(u){return new Promise(res=>{const im=new Image();im.crossOrigin="anonymous";const t=setTimeout(()=>res(null),7000);im.onload=()=>{clearTimeout(t);res(im)};im.onerror=()=>{clearTimeout(t);res(null)};im.src=u})}
+const geoMi=(a,b)=>{const R=3958.8,r=x=>x*Math.PI/180,dA=r(b[0]-a[0]),dO=r(b[1]-a[1]),h=Math.sin(dA/2)**2+Math.cos(r(a[0]))*Math.cos(r(b[0]))*Math.sin(dO/2)**2;return 2*R*Math.asin(Math.min(1,Math.sqrt(h)))};
+async function locMap(r,v,what){const L=locOf(v);if(!L||!v.j)return null;const G=await geoOf(v.j);if(!G||!Array.isArray(G.d))return null;
+  const W=820,H=540,TOP=62,BOT=40,D=G.d,O=Array.isArray(G.o)?G.o:[],near=O.map(o=>[o,geoMi(D,[o[1],o[2]])]).sort((a,b)=>a[1]-b[1]).slice(0,12).map(x=>x[0]),nxo=O.find(o=>o[0]===L.nx);
+  const pts=[D].concat(G.p||[],(/off the route|away|store/.test(what||"")?O:near).map(o=>[o[1],o[2]]));if(nxo)pts.push([nxo[1],nxo[2]]);if(G.l)pts.push([G.l[1],G.l[2]]);if(G.s&&(geoMi(D,G.s)<4||/store/.test(what||"")))pts.push(G.s);
+  /* zoom that fits the points (in between Nash's zoom steps: tiles of the next level up are drawn a little smaller) */
+  const p17=pts.map(p=>mPx(p[0],p[1],17)),bw=Math.max(1,Math.max(...p17.map(p=>p[0]))-Math.min(...p17.map(p=>p[0]))),bh=Math.max(1,Math.max(...p17.map(p=>p[1]))-Math.min(...p17.map(p=>p[1])));
+  const zf=Math.max(3,Math.min(16,17+Math.log2(Math.min((W-150)/bw,(H-TOP-BOT-95)/bh)))),z=Math.ceil(zf),sc=Math.pow(2,zf-z),TS=256*sc;
+  const px=pts.map(p=>mPx(p[0],p[1],z).map(q=>q*sc)),xs=px.map(p=>p[0]),ys=px.map(p=>p[1]),cx=(Math.max(...xs)+Math.min(...xs))/2,cy=(Math.max(...ys)+Math.min(...ys))/2,ox=cx-W/2,oy=cy-(TOP+(H-TOP-BOT)/2);
+  const cv=document.createElement("canvas");cv.width=W;cv.height=H;const g=cv.getContext("2d");g.fillStyle="#e9e6df";g.fillRect(0,0,W,H);
+  const n=Math.pow(2,z),jobs=[];for(let tx=Math.floor(ox/TS);tx<=Math.floor((ox+W)/TS);tx++)for(let ty=Math.floor(oy/TS);ty<=Math.floor((oy+H)/TS);ty++){if(ty<0||ty>=n)continue;const wx=((tx%n)+n)%n;jobs.push(tileImg("https://tile.openstreetmap.org/"+z+"/"+wx+"/"+ty+".png").then(im=>{if(im)g.drawImage(im,tx*TS-ox,ty*TS-oy,TS+0.5,TS+0.5)}))}
+  await Promise.all(jobs);g.fillStyle="rgba(255,255,255,.18)";g.fillRect(0,0,W,H);
+  const P=(la,lo)=>{const p=mPx(la,lo,z);return[p[0]*sc-ox,p[1]*sc-oy]};
+  const dot=(p,rad,fill,txt,fs)=>{g.beginPath();g.arc(p[0],p[1],rad,0,7);g.fillStyle=fill;g.fill();g.lineWidth=2;g.strokeStyle="#fff";g.stroke();if(txt!=null){g.fillStyle="#fff";g.font="bold "+(fs||10)+"px system-ui,sans-serif";g.textAlign="center";g.textBaseline="middle";g.fillText(String(txt),p[0],p[1]+0.5)}};
+  if(G.s){const p=P(G.s[0],G.s[1]);g.fillStyle="#111";g.fillRect(p[0]-9,p[1]-9,18,18);g.strokeStyle="#fff";g.lineWidth=2;g.strokeRect(p[0]-9,p[1]-9,18,18);g.fillStyle="#fff";g.font="bold 11px system-ui,sans-serif";g.textAlign="center";g.textBaseline="middle";g.fillText("W",p[0],p[1]+0.5)}
+  O.forEach(o=>{if(o===nxo)return;const p=P(o[1],o[2]);if(p[0]<-20||p[0]>W+20||p[1]<-20||p[1]>H+20)return;dot(p,o[0]>=100?11:9,"#2563eb",o[0],o[0]>=100?9:10)});
+  if(G.l)dot(P(G.l[1],G.l[2]),10,"#16a34a",G.l[0]);
+  if(nxo){const p=P(nxo[1],nxo[2]);g.beginPath();g.arc(p[0],p[1],17,0,7);g.strokeStyle="#ea580c";g.lineWidth=3;g.stroke();dot(p,12,"#ea580c",nxo[0],11)}
+  const tr=(G.p||[]).map(q=>P(q[0],q[1]));if(tr.length>1){g.setLineDash([6,5]);g.strokeStyle="#dc2626";g.lineWidth=3;g.beginPath();tr.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.stroke();g.setLineDash([]);tr.slice(0,-1).forEach(p=>{g.beginPath();g.arc(p[0],p[1],4,0,7);g.fillStyle="#dc2626";g.fill()})}
+  const dp=P(D[0],D[1]);g.beginPath();g.arc(dp[0],dp[1],22,0,7);g.fillStyle="rgba(220,38,38,.18)";g.fill();dot(dp,12,"#dc2626",null);g.beginPath();g.arc(dp[0],dp[1],4,0,7);g.fillStyle="#fff";g.fill();
+  {const lab="Driver · GPS "+(L.g!=null?hm(L.g):"?");g.font="bold 13px system-ui,sans-serif";const tw=g.measureText(lab).width+14,lx=Math.min(W-tw-6,Math.max(6,dp[0]+16)),ly=Math.max(TOP+6,dp[1]-34);g.fillStyle="#dc2626";g.fillRect(lx,ly,tw,22);g.fillStyle="#fff";g.textAlign="left";g.textBaseline="middle";g.fillText(lab,lx+7,ly+11)}
+  g.fillStyle="#1B1F27";g.fillRect(0,0,W,TOP);g.fillStyle="#fff";g.textAlign="left";g.textBaseline="alphabetic";g.font="bold 18px system-ui,sans-serif";
+  g.fillText((r.store+" "+(r.city||"")+" · "+(v.d||"driver?")+" · "+(what||"")).slice(0,80),14,26);g.font="13px system-ui,sans-serif";g.fillStyle="#d8d4cc";
+  g.fillText([sn(r.dsp),"GPS "+(L.g!=null?hm(L.g)+" PT":"?"),L.nx!=null?"next Stop "+L.nx+" is "+mi(L.dn)+" away":"",v.p?v.p+" delivered":"",L.left!=null?L.left+" stops left":""].filter(Boolean).join("  ·  "),14,48);
+  g.fillStyle="rgba(255,255,255,.92)";g.fillRect(0,H-BOT,W,BOT);g.font="12px system-ui,sans-serif";g.textBaseline="middle";let x=12;const yy=H-BOT/2;
+  [["#dc2626","Driver"],["#ea580c","Next stop"],["#2563eb","Stops left"],["#16a34a","Last delivered"],["#111","Store",1]].forEach(([c,t,sq])=>{g.fillStyle=c;if(sq)g.fillRect(x,yy-6,12,12);else{g.beginPath();g.arc(x+6,yy,6,0,7);g.fill()}g.fillStyle="#333";g.textAlign="left";g.fillText(t,x+16,yy);x+=g.measureText(t).width+34});
+  {const mpp=156543.03392*Math.cos(D[0]*Math.PI/180)/n/sc/1609.34,nice=[0.05,0.1,0.25,0.5,1,2,5,10,20,50,100].filter(m=>m/mpp<=110).pop()||0.05,len=nice/mpp;g.strokeStyle="#333";g.lineWidth=2;g.beginPath();g.moveTo(x+6,yy+5);g.lineTo(x+6,yy);g.lineTo(x+6+len,yy);g.lineTo(x+6+len,yy+5);g.stroke();g.fillStyle="#333";g.fillText(nice+" mi",x+12+len,yy)}
+  g.textAlign="right";g.fillStyle="#555";g.font="11px system-ui,sans-serif";g.fillText("© OpenStreetMap contributors · Foxdrop",W-10,yy);
+  return cv}
+window.__locMap=locMap;const cvBlob=cv=>new Promise(res=>{try{cv.toBlob(b=>res(b),"image/png")}catch(e){res(null)}});
+async function copyImg(blobOrPromise){try{await navigator.clipboard.write([new ClipboardItem({"image/png":blobOrPromise})]);return true}catch(e){return false}}
+/* a Report item's map: drawn into its card, kept as a picture for Copy map and for WhatsApp */
+async function repMap(k){const x=REPCUR[k],box=$("rmap"+k);if(!x||!box)return;const r=rowsOf().find(q=>slotId(q)===x.id),v=r?vansOf(r)[x.i]:null;if(!v){box.innerHTML='<span class="muted">Map not available.</span>';return}
+  box.innerHTML='<span class="muted">Drawing the map...</span>';let cv=null;try{cv=await locMap(r,v,x.mpw||"")}catch(e){}
+  if(!cv){box.innerHTML='<span class="muted">No map yet: the driver\'s location is read for routes that may need it, within about 5 minutes.</span>';return}
+  const b=await cvBlob(cv);x._blob=b;const u=b?URL.createObjectURL(b):cv.toDataURL();
+  box.innerHTML='<img src="'+u+'" alt="Map of the driver\'s location and the stops" style="width:100%;max-width:560px;border-radius:8px;border:1px solid var(--line);display:block;margin:6px 0"><button class="btn" data-rmcp="'+k+'">Copy map</button> <a class="btn" download="driver-location-'+esc(String(r.store))+'.png" href="'+u+'">Save picture</a> <span class="muted">WhatsApp sends the map with the message.</span>'}
 function idleOf(v){if(!isToday()||v.la==null||v.s!==5)return null;const m=/^(\d+)\s*\//.exec(v.p||""),cur=m?+m[1]:null,still=v.dd!=null&&cur!=null&&cur===+v.dd;if(!still&&cur!=null&&v.dd!=null&&cur>+v.dd)return null; /* a delivery was made after the last stop list read: the gap has ended, wait for the next read */
   const ref=still||v.da==null?ptNow().min:v.da,g=ref-v.la;return g>=0?g:null}
 function zeroOf(r,v){if(!isToday()||v.s!==5)return false;const m=/^0\s*\//.exec(v.p||"");return !!m&&(v.da!=null?v.da:ptNow().min)-vanT(r,v)>=90}
@@ -866,7 +909,20 @@ function waGroupUrl(mode){return mode==="web"?"https://web.whatsapp.com/accept?c
 function waPicker(t){const u="https://wa.me/?text="+encodeURIComponent(t);
   if(u.length>12000){showDlg("Too long for one WhatsApp link",'<p>It is copied. Open WhatsApp, pick the chat and press Ctrl+V.</p><pre class="copy">'+esc(t)+'</pre>');return}
   if(waGo(u))return;showDlg("Open WhatsApp",'<p>The text is copied. <a class="btn wa" href="'+esc(u)+'" target="_blank" rel="noopener">Open WhatsApp</a></p><p class="muted">If WhatsApp opens without the text, press Ctrl+V in the chat.</p>')}
-function waOpen(t){t=String(t||"").trim();if(!t)return;const back=$("dlg").open&&DLGRE?{fn:DLGRE,t:$("dlg-t").textContent}:null;const backBtn=back?'<button class="btn pri" id="wa-back">← Back to '+esc(back.t.replace(/^Copy list · .*/,"Copy list").replace(/^Report now$/,"Report"))+'</button> ':"";const wireBack=()=>{const b=$("wa-back");if(b&&back)b.onclick=()=>back.fn()};try{navigator.clipboard.writeText(t).catch(()=>{})}catch(e){}
+/* a Report item with a map: the picture goes on the clipboard first (WhatsApp shows it with a caption box), then the message as its caption */
+async function waOpenMap(t,img){const back=$("dlg").open&&DLGRE?{fn:DLGRE,t:$("dlg-t").textContent}:null;
+  const ok=await copyImg(img);if(!ok){waOpen(t);notify("The map could not be copied here. Use Save picture under the map and attach it.");return}
+  const grp=!!(WAG&&WAG.code),nm=grp?esc(WAG.name||"the team group"):"the chat",mode=grp?waMode():"pick",u=URL.createObjectURL(img);
+  if(mode==="pick"){const w="https://wa.me/?text="+encodeURIComponent(t);waGo(w)}else waGo(waGroupUrl(mode||"app"));
+  showDlg("Send the map and message",'<p class="ok"><b>The map is copied.</b> '+(mode==="pick"?'WhatsApp is opening its chat list with the message typed in.':nm+' is opening in '+(mode==="web"?"WhatsApp Web":"WhatsApp")+'.')+'</p>'+
+    (mode==="pick"?'<ol style="font-size:1.05em"><li>Pick '+nm+'. The message is already typed in the box.</li><li>Press <b>Ctrl+V</b>: the map opens. Press <b>Enter</b> to send it.</li><li>Press <b>Enter</b> again to send the message.</li></ol>'
+      :'<ol style="font-size:1.05em"><li>In the group, click the message box and press <b>Ctrl+V</b>: the map opens with a caption box.</li><li>Press <button class="btn pri" id="wa-cpm">Copy the message</button> here, click the caption box in WhatsApp, press <b>Ctrl+V</b>, then <b>Enter</b>.</li></ol>')+
+    '<p>'+(back?'<button class="btn" id="wa-back">← Back to '+esc(back.t.replace(/^Report now$/,"Report"))+'</button> ':'')+'<button class="btn" id="wa-cpi">Copy the map again</button> '+(grp&&mode!=="pick"?'<button class="btn" id="wa-again">Open the group again</button>':'')+'</p>'+
+    '<img src="'+u+'" alt="The map" style="width:100%;max-width:420px;border-radius:8px;border:1px solid var(--line);display:block"><pre class="copy" style="max-height:140px;overflow:auto">'+esc(t)+'</pre>');
+  const cm=$("wa-cpm");if(cm)cm.onclick=async()=>{try{await navigator.clipboard.writeText(t);cm.textContent="Message copied"}catch(e){cm.textContent="Select the text below, Ctrl+C"}};
+  $("wa-cpi").onclick=async e=>{const b=e.currentTarget;b.textContent=(await copyImg(img))?"Map copied":"Could not copy";setTimeout(()=>b.textContent="Copy the map again",1800)};
+  const ag=$("wa-again");if(ag)ag.onclick=()=>waGo(waGroupUrl(mode||"app"));const bb=$("wa-back");if(bb&&back)bb.onclick=()=>back.fn()}
+function waOpen(t,o){t=String(t||"").trim();if(!t)return;if(o&&o.img)return waOpenMap(t,o.img);const back=$("dlg").open&&DLGRE?{fn:DLGRE,t:$("dlg-t").textContent}:null;const backBtn=back?'<button class="btn pri" id="wa-back">← Back to '+esc(back.t.replace(/^Copy list · .*/,"Copy list").replace(/^Report now$/,"Report"))+'</button> ':"";const wireBack=()=>{const b=$("wa-back");if(b&&back)b.onclick=()=>back.fn()};try{navigator.clipboard.writeText(t).catch(()=>{})}catch(e){}
   if(!WAG||!WAG.code){waPicker(t);return}
   const nm=esc(WAG.name||"the team group"),mode=waMode();
   const sent=m=>{waGo(waGroupUrl(m));showDlg("Send to "+(WAG.name||"the WhatsApp group"),'<p class="ok"><b>Copied.</b> '+nm+' is opening in '+(m==="web"?"WhatsApp Web":"WhatsApp")+'.</p><p style="font-size:1.1em">In the group, click the message box, press <b>Ctrl+V</b>, then <b>Enter</b>.</p>'+
@@ -891,6 +947,7 @@ $("b-wagroup").onclick=()=>{document.querySelector("details.more").open=false;
 document.addEventListener("click",e=>{const b=e.target.closest("[data-wa]");if(!b)return;e.preventDefault();const el=$(b.dataset.wa);if(!el)return;
   const t=/^(TEXTAREA|INPUT)$/.test(el.tagName)?el.value:el.textContent;
   if(el.id==="s-reply"&&/\[[a-z][a-z ]*\]/.test(t)){const h=$("s-holes");if(h&&!b._warned){b._warned=true;h.textContent="There are still blanks in [brackets]. Press WhatsApp again to send anyway.";h.className="warnt";setTimeout(()=>b._warned=false,8000);return}}
+  {const m=/^rpm(\d+)$/.exec(el.id||""),x=m?REPCUR[+m[1]]:null;if(x&&x._blob){waOpen(t,{img:x._blob});try{waReported(el,t)}catch(z){}return}}
   waOpen(t);try{waReported(el,t)}catch(x){}});
 /* sharing a Report item on WhatsApp counts as reporting it: the item is marked Reported for the whole team (also any other open item
    with exactly the same message, e.g. sent from a post) */
@@ -1409,7 +1466,7 @@ async function applySheet(sp,day,std){const doc={title:sp.title,file:sp.file,she
 /* ---------- Fetch from Nash (site version, Foxdrop Fetch extension) ----------
    The extension reads the route rows on the agent's own open Nash screen, the same way the Board Sync bookmark does.
    No API and nothing runs by itself: only when someone presses Fetch from Nash. */
-const FX_EXT_VER="2.1.2";
+const FX_EXT_VER="2.1.3";
 function extVer(){return document.documentElement.getAttribute("data-fx-fetch")||""}
 function verLess(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)<(y[i]||0)}return false}
 const IS_EDGE=/Edg\//.test(navigator.userAgent),EXT_PAGE=IS_EDGE?"edge://extensions":"chrome://extensions",BROWSER=IS_EDGE?"Edge":"Chrome";
@@ -1492,7 +1549,8 @@ async function autoApply(r){autoLast={at:Date.now(),pt:ptNow().min,ok:!!(r&&r.ok
   if(data.day!==$("day").value||!plan){autoLast.msg="skipped, the board shows another day";drawAutoSt();return}
   if(bulk){autoLast.msg="skipped, a save was running";drawAutoSt();return}
   try{const add={};let nw=false;data.r.forEach(a=>{const raw=String(a[11]||"").trim();if(!raw)return;const c=a[1];if(provNames(c).includes(raw))return;(add[c]=add[c]||new Set(PROVL[c]||[])).add(raw);nw=true});if(nw&&db&&writable){const m=Object.assign({},PROVL);Object.keys(add).forEach(c=>m[c]=[...add[c]]);PROVL=m;db.doc("days/"+data.day+"/meta/prov").set({m,at:new Date().toISOString()}).catch(()=>{})}}catch(e){}
-  try{if(Array.isArray(data.lc)&&db&&writable){const j=JSON.stringify(data.lc);if(j!==autoLocJ){autoLocJ=j;LOCM={};data.lc.forEach(a=>{if(a&&a[0])LOCM[a[0]]=a});db.doc("days/"+data.day+"/meta/loc").set({r:data.lc,at:new Date().toISOString(),by:me||""}).catch(()=>{})}}}catch(e){}
+  try{if(Array.isArray(data.lc)&&db&&writable){const geo=[],lc=data.lc.map(a=>{if(!Array.isArray(a))return a;if(a[11])geo.push([a[0],a[11]]);return a.slice(0,11)});const j=JSON.stringify(lc);if(j!==autoLocJ){autoLocJ=j;LOCM={};lc.forEach(a=>{if(a&&a[0])LOCM[a[0]]=a});db.doc("days/"+data.day+"/meta/loc").set({r:lc,at:new Date().toISOString(),by:me||""}).catch(()=>{})}
+    geo.forEach(([jid,g])=>{const gj=JSON.stringify(g);if(GEOW[jid]===gj)return;GEOW[jid]=gj;GEOC[jid]={g,at:Date.now()};db.doc("days/"+data.day+"/locgeo/"+jid).set({g,at:new Date().toISOString()}).catch(()=>{})})}}catch(e){}
   const pl=planNash(data);pl.quiet=true;pl.auto=true;const m={textContent:""};
   await applyNash(pl,m);
   try{await db.doc("days/"+data.day+"/meta/fetcher").set({dev:DEV,by:me||"",at:new Date().toISOString(),every:autoMin()})}catch(e){}
@@ -1747,8 +1805,8 @@ function incidents(){const out=[];if(!plan||!isToday())return out;const now=ptNo
   });
   const RK={};
   waves().forEach(([,list])=>list.forEach(r=>vansOf(r).forEach((v,i)=>{const id=slotId(r),d=sn(r.dsp),t=vanT(r,v),who=r.store+(r.vans>1?" van "+(i+1):"")+" · "+(v.d||r.city),base={id,i,t,dsp:d};
-    const idle=idleOf(v);if(idle!=null&&idle>=30&&codeOf(r.dsp)!=="LMS")add(Object.assign({},base,{key:"nm|"+id+"|"+i+"|"+(v.la||0)+"|"+Math.floor((idle-30)/10),chat:"dsp",due:now-(idle-30)%10,title:who+": no delivery for "+idle+" min"+(v.la!=null?" (last "+(v.ls?"#"+v.ls+" ":"")+"at "+hm(v.la)+")":""),why:"A gap between two deliveries is flagged at 30 minutes, then again every 10 minutes while it lasts (40, 50, 60...). LMS is not flagged for this (co-mingle clause).",msg:noMoveMsg(r,v,idle)}));
-    locFlags(r,v).forEach(f=>add(Object.assign({},base,{key:"loc|"+f.k+"|"+(v.j||id+"#"+i)+"|"+f.b,chat:"dsp",due:now,title:who+": "+f.t,why:"From the driver's GPS in Nash against the route's stops: off the route (2+ mi), driving away from the next stop, parked 15+ min away from a stop, back at the store with stops left, or GPS not updating for 20+ min. Asks again every 15 minutes while it lasts. LMS is not flagged (co-mingle clause).",msg:sn(r.dsp)+" - "+r.store+" - "+(v.d||"driver?")+" ("+(v.p||"")+") | "+f.m+"\nThank you"})));
+    const idle=idleOf(v);if(idle!=null&&idle>=30&&codeOf(r.dsp)!=="LMS")add(Object.assign({},base,{mp:locOf(v)?1:0,mpw:"no delivery for "+idle+" min",key:"nm|"+id+"|"+i+"|"+(v.la||0)+"|"+Math.floor((idle-30)/10),chat:"dsp",due:now-(idle-30)%10,title:who+": no delivery for "+idle+" min"+(v.la!=null?" (last "+(v.ls?"#"+v.ls+" ":"")+"at "+hm(v.la)+")":""),why:"A gap between two deliveries is flagged at 30 minutes, then again every 10 minutes while it lasts (40, 50, 60...). LMS is not flagged for this (co-mingle clause).",msg:noMoveMsg(r,v,idle)}));
+    locFlags(r,v).forEach(f=>add(Object.assign({},base,{mp:1,mpw:f.t,key:"loc|"+f.k+"|"+(v.j||id+"#"+i)+"|"+f.b,chat:"dsp",due:now,title:who+": "+f.t,why:"From the driver's GPS in Nash against the route's stops: off the route (2+ mi), driving away from the next stop, parked 15+ min away from a stop, back at the store with stops left, or GPS not updating for 20+ min. Asks again every 15 minutes while it lasts. LMS is not flagged (co-mingle clause).",msg:sn(r.dsp)+" - "+r.store+" - "+(v.d||"driver?")+" ("+(v.p||"")+") | "+f.m+"\nThank you"})));
     const dm=dispMin(v),sm=scanMin(v);
     if(v.s===4&&scanFull(v)&&((sm!=null&&(sm>=5||(v.scx&&dm!=null&&dm>=10)))||(sm==null&&dm!=null&&dm>=10))){const bk=Math.floor(Math.max(0,(sm!=null?sm-5:dm-10))/15);add(Object.assign({},base,{key:"scn|"+id+"|"+i+"|"+(v.sc!=null?v.sc:"d"+v.ds)+"|"+bk,chat:"dsp",due:now,title:who+": all scanned ("+v.p+") "+(sm==null?"while dispensing "+dm+" min":v.scx?"since before "+hm(v.sc):sm+" min ago")+", still at the store",why:"A driver who has scanned every package should mark Pickup Complete and depart. Flagged 5 minutes after the last scan (at once if already dispensing 10+ minutes); asks again every 15 minutes.",msg:dispMsg(r,v)}))}
     else if(v.s===4&&((dm!=null&&dm>=30)||((dm==null||v.dsx)&&now>=t+30))){const bk=dm!=null?Math.floor((dm-30)/15):0;add(Object.assign({},base,{key:"disp|"+id+"|"+i+"|"+(v.ds||0)+"|"+bk,chat:"dsp",due:now,title:who+": dispensing "+(dm!=null&&!v.dsx?dm+" min ("+dispSince(v)+")":v.ds!=null?dispSince(v):"since before "+hm(t+30))+(v.p?", "+v.p:""),why:"Stuck at the store 30 minutes or more: a last 5 minute window, then fail the missing packages as Package Not Found and depart. Over a quarter missing: hold and check with us. Asks again every 15 minutes.",msg:dispMsg(r,v)}))}
@@ -1780,15 +1838,16 @@ const REPCHAT={dsp:"DSP chat",internal:"Internal chat",both:"DSP and internal ch
 let REPCUR=[];
 function repOpen(){setTimeout(()=>{if(DLGRE===null&&$("dlg").open&&$("dlg-t").textContent==="Report now")DLGRE=()=>repOpen()},0);REPCUR=incidents();const open=REPCUR.filter(x=>!REPD[x.key]),done=REPCUR.filter(x=>REPD[x.key]);
   const card=(x,k)=>'<div class="repi'+(REPD[x.key]?' done':'')+'"><h3><span class="rchat '+x.chat+'">'+REPCHAT[x.chat]+'</span> '+esc(x.title)+'</h3><p class="muted">'+esc(x.why)+(REPD[x.key]?' <b>Reported by '+esc(REPD[x.key].by||"someone")+' at '+esc(clockOf(REPD[x.key].at))+' PT.</b>':'')+'</p>'+
-    '<textarea id="rpm'+k+'" rows="'+Math.min(10,Math.max(3,x.msg.split("\n").length+1))+'">'+esc(x.msg)+'</textarea><div class="srow"><button class="btn" data-rcp="'+k+'">Copy</button> <button class="btn wa" data-wa="rpm'+k+'">WhatsApp</button> '+(REPD[x.key]?'<button class="btn" data-rundo="'+k+'">Not reported</button>':'<button class="btn pri" data-rdone2="'+k+'">Reported ✓</button>')+(x.id?' <button class="btn" data-go="'+esc(x.id)+'|'+x.i+'">Go to van</button>':(waves().some(w=>w[0]===x.t)?' <button class="btn" data-np="'+x.t+'">Posts</button>':''))+'</div></div>';
+    '<textarea id="rpm'+k+'" rows="'+Math.min(10,Math.max(3,x.msg.split("\n").length+1))+'">'+esc(x.msg)+'</textarea>'+(x.mp?'<div class="repmap" id="rmap'+k+'"><button class="btn" data-rmap="'+k+'">Show map</button></div>':'')+'<div class="srow"><button class="btn" data-rcp="'+k+'">Copy</button> <button class="btn wa" data-wa="rpm'+k+'">WhatsApp</button> '+(REPD[x.key]?'<button class="btn" data-rundo="'+k+'">Not reported</button>':'<button class="btn pri" data-rdone2="'+k+'">Reported ✓</button>')+(x.id?' <button class="btn" data-go="'+esc(x.id)+'|'+x.i+'">Go to van</button>':(waves().some(w=>w[0]===x.t)?' <button class="btn" data-np="'+x.t+'">Posts</button>':''))+'</div></div>';
   const grp=(lab,xs)=>xs.length?'<h3 class="nh">'+lab+' ('+xs.length+')</h3>'+xs.map(x=>card(x,REPCUR.indexOf(x))).join(""):"";
   showDlg("Report now",'<p class="muted">'+(mine.length?"Your DSPs: "+esc(mine.map(sn).join(", ")):"All DSPs")+' · '+esc(hm(ptNow().min))+' PT. What the team rules say must be posted now, with the message ready. Press <b>WhatsApp</b> to share it (that marks it reported for the team), or post it another way and press <b>Reported</b>. <button class="btn" id="rep-al">Alerts: '+(REPON?"on":"off")+'</button></p>'+
     (open.length?grp("To post, DSP chats",open.filter(x=>x.chat==="dsp"))+grp("To post, DSP and internal chats",open.filter(x=>x.chat==="both"))+grp("To post, internal chat",open.filter(x=>x.chat==="internal")):'<p class="nok">Nothing to report right now ✓</p>')+
     (done.length?'<details class="repdone"><summary>Already reported ('+done.length+')</summary>'+done.map(x=>card(x,REPCUR.indexOf(x))).join("")+'</details>':""));
-  $("rep-al").onclick=e=>{REPON=!REPON;store("fx-repalert",REPON);e.target.textContent="Alerts: "+(REPON?"on":"off")}}
+  $("rep-al").onclick=e=>{REPON=!REPON;store("fx-repalert",REPON);e.target.textContent="Alerts: "+(REPON?"on":"off")};
+  REPCUR.forEach((x,k)=>{if(x.mp&&/^loc\|/.test(x.key)&&!REPD[x.key])repMap(k)})}
 async function repMark(x,on){if(!db||!writable){notify("This view can't save to the shared board.");return}const ref=db.doc("days/"+$("day").value+"/reported/"+x.key);
   try{if(on){REPD[x.key]={by:me||"",at:new Date().toISOString(),chat:x.chat,title:x.title};await ref.set(REPD[x.key])}else{delete REPD[x.key];await ref.delete()}}catch(e){notify("Could not save: "+String(e&&e.message||e).slice(0,80))}drawRep()}
-$("dlg-b").addEventListener("click",async e=>{const c=e.target.closest("[data-rcp]");if(c){const t=$("rpm"+c.dataset.rcp);try{await navigator.clipboard.writeText(t.value);c.textContent="Copied"}catch(x){t.select();c.textContent="Press Ctrl+C"}setTimeout(()=>c.textContent="Copy",1500);return}
+$("dlg-b").addEventListener("click",async e=>{{const m=e.target.closest("[data-rmap]");if(m){repMap(+m.dataset.rmap);return}const q=e.target.closest("[data-rmcp]");if(q){const x=REPCUR[+q.dataset.rmcp];const ok=x&&x._blob?await copyImg(x._blob):false;q.textContent=ok?"Map copied":"Use Save picture";setTimeout(()=>q.textContent="Copy map",2000);return}}const c=e.target.closest("[data-rcp]");if(c){const t=$("rpm"+c.dataset.rcp);try{await navigator.clipboard.writeText(t.value);c.textContent="Copied"}catch(x){t.select();c.textContent="Press Ctrl+C"}setTimeout(()=>c.textContent="Copy",1500);return}
   const d=e.target.closest("[data-rdone2]");if(d){const x=REPCUR[+d.dataset.rdone2];if(x){await repMark(x,true);repOpen()}return}
   const u=e.target.closest("[data-rundo]");if(u){const x=REPCUR[+u.dataset.rundo];if(x){await repMark(x,false);repOpen()}return}});
 function drawRep(){const n=REPSEEN?incidents().filter(x=>!REPD[x.key]).length:0;["rep-n"].forEach(i=>{const b=$(i);if(b){b.textContent=n;b.hidden=!n}})}
@@ -1871,7 +1930,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1212.1030",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1212.1100",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
