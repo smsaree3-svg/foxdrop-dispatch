@@ -1477,7 +1477,7 @@ async function applySheet(sp,day,std){const doc={title:sp.title,file:sp.file,she
 /* ---------- Fetch from Nash (site version, Foxdrop Fetch extension) ----------
    The extension reads the route rows on the agent's own open Nash screen, the same way the Board Sync bookmark does.
    No API and nothing runs by itself: only when someone presses Fetch from Nash. */
-const FX_EXT_VER="2.1.7";
+const FX_EXT_VER="2.1.8";
 function extVer(){return document.documentElement.getAttribute("data-fx-fetch")||""}
 function verLess(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)<(y[i]||0)}return false}
 const IS_EDGE=/Edg\//.test(navigator.userAgent),EXT_PAGE=IS_EDGE?"edge://extensions":"chrome://extensions",BROWSER=IS_EDGE?"Edge":"Chrome";
@@ -1528,7 +1528,8 @@ let autoLast=null,autoOther=null;
 /* what the extra Nash reader tabs did last (Foxdrop Fetch 1.8.1 answers a ping with it) */
 function readersStatus(){const on=e=>{const x=e.source===window&&e.data&&e.data.fxFetchReply;if(!x||x.type!=="pong")return;window.removeEventListener("message",on);const el=$("nf-readst");if(!el)return;const s=x.readers;
   if(!s||!s.stat||!Object.keys(s.help||{}).length){el.textContent=autoMin()?"Reader tabs start with the next automatic read.":"Reader tabs start when Auto-fetch is on.";return}
-  el.textContent="Reader tabs: "+Object.keys(s.help).sort().map(k=>{const t=s.stat[k]||{};if(!t.at)return"tab "+(+k+1)+" starting";const ago=Math.round((Date.now()-t.at)/1000);return"tab "+(+k+1)+(t.ok?" read "+t.n+" route detail"+(t.n===1?"":"s")+" on page"+(String(t.pages).indexOf(",")>-1?"s ":" ")+t.pages:" not working ("+(t.msg||"no answer")+")")+", "+ago+" s ago"}).join("; ")+"."};
+  el.textContent="Reader tabs: "+Object.keys(s.help).sort().map(k=>{const t=s.stat[k]||{};if(!t.at)return"tab "+(+k+1)+" starting";const ago=Math.round((Date.now()-t.at)/1000);return"tab "+(+k+1)+(t.ok?" read "+t.n+" route detail"+(t.n===1?"":"s")+" on page"+(String(t.pages).indexOf(",")>-1?"s ":" ")+t.pages:" not working ("+(t.msg||"no answer")+")")+", "+ago+" s ago"}).join("; ")+"."+
+    (x.loc&&x.loc.n?" Driver locations: "+x.loc.fresh+" of "+x.loc.n+" routes on the road read in the last 20 min"+(x.loc.win?" ("+x.loc.win+" location window"+(x.loc.win>1?"s":"")+")":"")+".":"")};
   window.addEventListener("message",on);window.postMessage({fxFetch:"ping"},location.origin);setTimeout(()=>window.removeEventListener("message",on),3000)}
 /* how many Nash tabs read at once on the computer that auto-fetches (Foxdrop Fetch 1.8): 1 = the route list tab only */
 function readersN(){try{const n=+(localStorage.getItem("fx-readers")||3);return n>=1&&n<=4?n:3}catch(e){return 3}}
@@ -1942,7 +1943,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1212.1315",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1212.1330",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
