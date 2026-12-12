@@ -832,7 +832,7 @@ const lateLine=(r,v)=>r.store+" - "+r.city+" - "+((v.d||"").trim()||"no driver y
 function lateFoot(rows){const L=byDsp(rows).map(([d,rs])=>{const l=vanLines(rs,(v,r)=>lateOf(r,v),lateLine);return l.length?"_"+sn(d)+"_\n"+l.join("\n"):""}).filter(Boolean);
   return L.length?"\n\n*Created late (after pending trip creation), times PT*\n"+L.join("\n"):""}
 /* an extra trip (Nash created more than the sheet) still without a driver is not chased: no pending driver / dispense / departure reports */
-const xWait=(r,v)=>!!(r&&r.x)&&v.s===1;
+const xWait=(r,v)=>!!(r&&r.x)&&v.s>=1&&v.s<=2; /* an extra trip is not chased for a driver or a check-in; it is followed once the driver is at the store (Dipayan, 11 Dec) */
 /* a DSP's vans in a lane: the planned trips first, then the extra trips Nash created beyond the dispense sheet in their own block */
 function dspCounts(rows){const P=rows.filter(r=>!r.x).reduce((n,r)=>n+r.vans,0),X=rows.filter(r=>r.x).reduce((n,r)=>n+vansOf(r).filter(v=>v.s!==7&&v.s!==8).length,0);return ' <small class="muted">'+P+' planned'+(X?'</small> <span class="xtag" title="Trips Nash created beyond the dispense sheet">+'+X+' extra</span>':'</small>')}
 function dspBody(rows){const srt=a=>a.sort((a,b)=>+a.store-+b.store),P=srt(rows.filter(r=>!r.x)),X=srt(rows.filter(r=>r.x)),draw=L=>vanView()==="table"?vanTable(L):'<div class="grid">'+L.map(card).join("")+'</div>';
@@ -843,14 +843,14 @@ function lanePosts(t){const list=(waves().find(w=>w[0]===t)||[0,[]])[1],wn=waveN
   /* a post never says "all done" while some of the DSP's vans are still at an earlier step: those are listed under it (pending creation, assignment, check-in) */
   const SEC={0:["Pending creation",rs=>rs.map(r=>[r,vansOf(r).filter(v=>v.s===0&&!v.wc).length]).filter(x=>x[1]).map(([r,n])=>r.store+" - "+r.city+" ("+n+")")],
     1:["Pending driver assignment",rs=>rs.map(r=>[r,vansOf(r).filter(v=>v.s===1&&!r.x).length]).filter(x=>x[1]).map(([r,n])=>r.store+" - "+r.city+" ("+n+")")],
-    2:["Pending check-in",rs=>vanLines(rs,v=>v.s===2,(r,v)=>r.store+" - "+(v.d||"driver?"))]};
+    2:["Pending check-in",rs=>vanLines(rs,(v,r)=>v.s===2&&!xWait(r,v),(r,v)=>r.store+" - "+(v.d||"driver?"))]};
   const per=(title,allDone,rowsFor,early)=>{const out=[];byDsp(list).forEach(([d,rs])=>{const l=rowsFor(rs),ex=(early||[]).map(k=>{const L=SEC[k][1](rs);return L.length?"*"+SEC[k][0]+"*\n"+L.join("\n"):""}).filter(Boolean);
     if(l.length)out.push("*"+title.replace("{d}",sn(d))+"*\n\n"+l.join("\n")+(ex.length?"\n\n"+ex.join("\n\n"):""));
     else if(ex.length)out.push(allDone.replace("{d}",sn(d))+" except:\n\n"+ex.join("\n\n"));
     else out.push(allDone.replace("{d}",sn(d)))});return out.join("\n\n")};
   posts.push(["Pending creation",per("Tracking "+wn+" Pending Trip Creation - {d}","*{d}* - All "+wn+" routes created ✅",rs=>rs.map(r=>[r,vansOf(r).filter(v=>v.s===0).length]).filter(x=>x[1]).map(([r,n])=>r.store+" - "+r.city+" ("+n+")"))]);
   posts.push(["Pending driver assignment",per("Tracking "+wn+" Pending Driver Assignment - {d}","*{d}* - All "+wn+" drivers assigned ✅",rs=>rs.map(r=>[r,vansOf(r).filter(v=>v.s===1&&!r.x)]).filter(x=>x[1].length).map(([r,vs])=>r.store+" - "+r.city+" ("+vs.length+")"+(vs.some(v=>v.p)?" "+vs.map(v=>v.p).filter(Boolean).join(", "):"")),[0])]);
-  posts.push(["Pending check-in",per("Tracking "+wn+" Pending Check-in - {d}","*{d}* - All "+wn+" drivers checked in ✅",rs=>vanLines(rs,v=>v.s===2,(r,v)=>r.store+" - "+(v.d||"driver?")+(v.n?" ("+v.n+")":"")),[0,1])]);
+  posts.push(["Pending check-in",per("Tracking "+wn+" Pending Check-in - {d}","*{d}* - All "+wn+" drivers checked in ✅",rs=>vanLines(rs,(v,r)=>v.s===2&&!xWait(r,v),(r,v)=>r.store+" - "+(v.d||"driver?")+(v.n?" ("+v.n+")":"")),[0,1])]);
   posts.push(["Pending dispense",per("Tracking "+wn+" Pending Dispense - {d}"+tl,"*{d}* - All "+wn+" drivers dispensed ✅",rs=>vanLines(rs,(v,r)=>v.s>=1&&v.s<=3&&!xWait(r,v),(r,v)=>r.store+" - "+(v.d||"driver?")+(v.b?" (Bay "+v.b.replace(/^bay\s*#?/i,"")+(v.bp&&v.bp!==v.b?", was "+v.bp:"")+")":"")),[0])]);
   posts.push(["Departed",per("Tracking "+wn+" Pending Departure - {d}","*{d}* - All "+wn+" drivers departed ✅",rs=>vanLines(rs,(v,r)=>v.s>=1&&v.s<=4&&!xWait(r,v),(r,v)=>r.store+" - "+(v.d||"driver?")+" ("+STAGES[v.s]+")"),[0])]);
   posts.push(["Dispensed, not departed",per("{d} - "+wn+" pickup complete check","*{d}* - All "+wn+" dispensed drivers departed ✅",rs=>vanLines(rs,v=>v.s===4,(r,v)=>dispMsg(r,v)).map(x=>x+"\n"))]);
@@ -1477,7 +1477,7 @@ async function applySheet(sp,day,std){const doc={title:sp.title,file:sp.file,she
 /* ---------- Fetch from Nash (site version, Foxdrop Fetch extension) ----------
    The extension reads the route rows on the agent's own open Nash screen, the same way the Board Sync bookmark does.
    No API and nothing runs by itself: only when someone presses Fetch from Nash. */
-const FX_EXT_VER="2.1.5";
+const FX_EXT_VER="2.1.6";
 function extVer(){return document.documentElement.getAttribute("data-fx-fetch")||""}
 function verLess(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)<(y[i]||0)}return false}
 const IS_EDGE=/Edg\//.test(navigator.userAgent),EXT_PAGE=IS_EDGE?"edge://extensions":"chrome://extensions",BROWSER=IS_EDGE?"Edge":"Chrome";
@@ -1566,7 +1566,7 @@ async function autoApply(r){autoLast={at:Date.now(),pt:ptNow().min,ok:!!(r&&r.ok
   await applyNash(pl,m);
   try{await db.doc("days/"+data.day+"/meta/fetcher").set({dev:DEV,by:me||"",at:new Date().toISOString(),every:autoMin()})}catch(e){}
   autoLast.msg=data.r.length+(data.total&&data.total>=data.r.length?" of "+data.total:"")+" routes read, "+(pl.changedVans?pl.changedVans+" vans changed":"no changes")+(Array.isArray(data.hp)&&data.hp[0]?". "+(data.hp[1]+1)+" of "+(data.hp[0]+1)+" Nash tabs reading, route details "+data.hp[2]+"% up to date":"")+(Array.isArray(data.hp)&&data.hp[3]?". "+data.hp[3]+" page"+(data.hp[3]>1?"s":"")+" of finished routes skipped (unchanged)":"")+tmText(data.tm);drawAutoSt();
-  logRead({ok:1,n:data.r.length,tot:data.total||0,c:data.complete?1:0,ch:pl.changedVans||0,ev:String(data.build||"").replace(/^ext-|-auto$/g,""),hp:Array.isArray(data.hp)?data.hp.join("/"):"",ms:data.tm&&data.tm.all||0,md:data.tm&&data.tm.mode||""});if(data.complete)setTimeout(()=>{try{accCheck(data)}catch(e){logErr("accuracy check: "+e.message)}},3000)}
+  logRead({ok:1,n:data.r.length,tot:data.total||0,c:data.complete?1:0,ch:pl.changedVans||0,ev:String(data.build||"").replace(/^ext-|-auto$/g,""),hp:Array.isArray(data.hp)?data.hp.join("/"):"",ms:data.tm&&data.tm.all||0,md:data.tm&&data.tm.mode||"",rf:data.tm&&data.tm.refresh||0,pg:data.tm&&Array.isArray(data.tm.pages)?data.tm.pages.length:0});if(data.complete)setTimeout(()=>{try{accCheck(data)}catch(e){logErr("accuracy check: "+e.message)}},3000)}
 function tmText(tm){if(!tm||!tm.all)return "";return ". Read took "+(tm.all/1000).toFixed(1)+" s ("+(tm.mode==="cap"?"from Nash's own data":tm.mode==="mixed"?"Nash data, then screen":"read off the screen")+")"+(ACC&&ACC.day===$("day").value&&ACC.n?". Board matches Nash on "+ACC.ok+" of "+ACC.n+" routes":"")}
 /* Board vs Nash: after every full read, each Nash route is looked up on the board by its route id and its step, driver and stops compared.
    The last result is kept in days/<day>/meta/acc and shown in the Day review. */
@@ -1667,7 +1667,7 @@ function copyList(t,d,btn,sel,opt){const qq=$("q").value.trim(),allW=waves(qq?ma
   /* never "all done" while some vans are still at an earlier step: those are listed under it */
   const SEC={0:["Pending creation",rs=>rs.map(r=>[r,vansOf(r).filter(v=>v.s===0&&!v.wc).length]).filter(x=>x[1]).map(([r,n])=>r.store+" - "+r.city+" ("+n+")")],
     1:["Pending driver assignment",rs=>rs.map(r=>[r,vansOf(r).filter(v=>v.s===1&&!r.x).length]).filter(x=>x[1]).map(([r,n])=>r.store+" - "+r.city+" ("+n+")")],
-    2:["Pending check-in",rs=>vanLines(rs,v=>v.s===2,(r,v)=>r.store+" - "+((v.d||"").trim()||"driver?"))]};
+    2:["Pending check-in",rs=>vanLines(rs,(v,r)=>v.s===2&&!xWait(r,v),(r,v)=>r.store+" - "+((v.d||"").trim()||"driver?"))]};
   const tl=lt=>"_"+waveName(lt,(lanes.find(w=>w[0]===lt)||[0,[]])[1]).replace(/ PT$/,"")+"_";
   const rowsBy=(rowsFor,rs)=>{if(!multi)return rowsFor(rs);const out=[];byT(rs).forEach(([lt,L])=>{const l=rowsFor(L);if(l.length)out.push((out.length?"\n":"")+tl(lt),...l)});return out};
   const per=(title,allDone,rowsFor,early)=>groups.map(([k,rs])=>{const l=rowsBy(rowsFor,rs),ex=(early||[]).map(j=>{const L=SEC[j][1](rs);return L.length?"*"+SEC[j][0]+"*\n"+L.join("\n"):""}).filter(Boolean);
@@ -1678,7 +1678,7 @@ function copyList(t,d,btn,sel,opt){const qq=$("q").value.trim(),allW=waves(qq?ma
     ["Planned vs created",v=>false,()=>tallyText(vis,wn),1],
     ["Pending creation",v=>v.s===0,()=>per("Tracking "+wn+" Pending Trip Creation - {d}","*{d}* - All "+wn+" routes created ✅",rs=>rs.map(r=>[r,vansOf(r).filter(v=>v.s===0).length]).filter(x=>x[1]).map(([r,n])=>r.store+" - "+r.city+" ("+n+")"))],
     ["Pending driver",(v,r)=>v.s===1&&!r.x,()=>per("Tracking "+wn+" Pending Driver Assignment - {d}","*{d}* - All "+wn+" drivers assigned ✅",rs=>rs.map(r=>[r,vansOf(r).filter(v=>v.s===1&&!r.x).length]).filter(x=>x[1]).map(([r,n])=>r.store+" - "+r.city+" ("+n+")"),[0])],
-    ["Pending check-in",v=>v.s===2,()=>per("Tracking "+wn+" Pending Check-in - {d}","*{d}* - All "+wn+" drivers checked in ✅",rs=>vanLines(rs,v=>v.s===2,(r,v)=>drv(r,v)+(v.n?" ("+v.n+")":"")),[0,1])],
+    ["Pending check-in",(v,r)=>v.s===2&&!xWait(r,v),()=>per("Tracking "+wn+" Pending Check-in - {d}","*{d}* - All "+wn+" drivers checked in ✅",rs=>vanLines(rs,(v,r)=>v.s===2&&!xWait(r,v),(r,v)=>drv(r,v)+(v.n?" ("+v.n+")":"")),[0,1])],
     ["Pending dispense",(v,r)=>v.s>=1&&v.s<=3&&!xWait(r,v),()=>per("Tracking "+wn+" Pending Dispense - {d}","*{d}* - All "+wn+" drivers dispensed ✅",rs=>vanLines(rs,(v,r)=>v.s>=1&&v.s<=3&&!xWait(r,v),(r,v)=>drv(r,v)+(v.b?" - Bay #"+String(v.b).replace(/^\s*bay\s*#?\s*/i,"")+(v.bp&&v.bp!==v.b?" (changed from #"+v.bp+")":""):"")),[0])],
     ["Pending departure",(v,r)=>v.s>=1&&v.s<=4&&!xWait(r,v),()=>per("Tracking "+wn+" Pending Departure - {d}","*{d}* - All "+wn+" drivers departed ✅",rs=>vanLines(rs,(v,r)=>v.s>=1&&v.s<=4&&!xWait(r,v),(r,v)=>drv(r,v)+" ("+STAGES[v.s]+")"),[0])]];
   const cur=opt!=null&&opts[opt]?opt:0;
@@ -1788,9 +1788,9 @@ function incidents(){const out=[];if(!plan||!isToday())return out;const now=ptNo
   const dspOk=t=>now>=570||t<=540; /* no DSP messages before 9:30 AM unless the DSP has 8 or 9 AM routes */
   const add=o=>{o.key=repKey(o.key);if(o.chat!=="internal"&&!dspOk(o.t))return;out.push(o)};
   const W={};waves().forEach(([,list])=>list.forEach(r=>vansOf(r).forEach((v,i)=>{const w=vanT(r,v),k=w+"|"+r.dsp;(W[k]=W[k]||{t:w,dsp:r.dsp,items:[]}).items.push({r,v,i})})));
-  Object.keys(W).sort((a,b)=>parseInt(a)-parseInt(b)||a.localeCompare(b)).forEach(k=>{const g=W[k],t=g.t,d=sn(g.dsp),wn=hm(t),it=g.items,ln=x=>x.r.store+" - "+(x.v.d||"driver?");
+  Object.keys(W).sort((a,b)=>parseInt(a)-parseInt(b)||a.localeCompare(b)).forEach(k=>{const g=W[k],t=g.t,d=sn(g.dsp),wn=hm(t),it=g.items,ln=x=>x.r.store+" - "+(x.v.d||"driver?")+(x.r.x?" (extra trip)":"");
     const byStore=xs=>{const m={};xs.forEach(x=>{const s=x.r.store+" - "+x.r.city;m[s]=(m[s]||0)+1});return Object.keys(m).sort((a,b)=>parseInt(a)-parseInt(b)).map(s=>[s,m[s]])};
-    const nc=it.filter(x=>x.v.s===0&&!x.v.wc),rel=it.filter(x=>x.v.s===8),s1=it.filter(x=>x.v.s===1&&!x.r.x),s2=it.filter(x=>x.v.s===2),pd=it.filter(x=>x.v.s>=1&&x.v.s<=3&&!xWait(x.r,x.v)),s4=it.filter(x=>x.v.s===4);
+    const nc=it.filter(x=>x.v.s===0&&!x.v.wc),rel=it.filter(x=>x.v.s===8),s1=it.filter(x=>x.v.s===1&&!x.r.x),s2=it.filter(x=>x.v.s===2&&!xWait(x.r,x.v)),pd=it.filter(x=>x.v.s>=1&&x.v.s<=3&&!xWait(x.r,x.v)),s4=it.filter(x=>x.v.s===4);
     const tn=n=>n+" trip"+(n>1?"s":"")+" not created";
     if(nc.length&&now>=t-5&&now<t+240)add({key:"mtc|"+t+"|"+g.dsp,chat:"internal",t,due:t-5,dsp:d,title:d+" "+wn+": "+tn(nc.length)+" at T-5",why:"Report missing trips at T-5 and follow up with WMT.",
       msg:"*Missing Trip Creation - "+wn+" Dispense*\n\n*"+g.dsp+" - "+nc.length+" trip"+(nc.length>1?"s":"")+"*\n"+byStore(nc).map(([s,n])=>"Store "+s+" "+tn(n)+" (Hold)").join("\n")});
@@ -1941,7 +1941,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1212.1200",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1212.1300",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
