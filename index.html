@@ -602,10 +602,10 @@ const openEdit={},openLane={};
 /* minutes since the last delivery. When Nash's count for the route has not moved since the details were read, the driver
    has done nothing since, so the time runs on to now without reading the details again */
 /* driver location (Fetch 2.1.0): where the driver's GPS is against the route's stops, read from each route's Nash page.
-   LOCM[job] = [job, GPS minute, mi to next stop x10, next stop #, mi off the route x10, mi from store x10, min parked, mi to next stop at the read before x10, stops left, read minute] */
+   LOCM[job] = [job, GPS minute, mi to next stop x10, next stop #, mi off the route x10, mi from store x10, min parked, mi to the nearest stop left at the read before x10, stops left, read minute, mi to the nearest stop left x10] */
 var LOCM={};
 function locOf(v){if(!v||!v.j||!isToday())return null;const a=LOCM[v.j];if(!Array.isArray(a)||a[9]==null)return null;const now=ptNow().min,age=(now-a[9]+1440)%1440;if(age>35)return null;
-  const t=x=>x==null?null:x/10;return{g:a[1],age:a[1]==null?null:(now-a[1]+1440)%1440,dn:t(a[2]),nx:a[3],cor:t(a[4]),ds:t(a[5]),pk:a[6],dn0:t(a[7]),left:a[8]}}
+  const t=x=>x==null?null:x/10;return{g:a[1],age:a[1]==null?null:(a[9]-a[1]+1440)%1440,dn:t(a[2]),nx:a[3],cor:t(a[4]),ds:t(a[5]),pk:a[6],dm0:t(a[7]),left:a[8],dm:t(a[10])}} /* age: how old the GPS was when the route page was read */
 const mi=x=>x==null?"?":(x<10?x.toFixed(1):Math.round(x))+" mi";
 /* what the location shows that the DSP should be asked about, worst first */
 function locFlags(r,v){const L=locOf(v);if(!L||v.s!==5||codeOf(r.dsp)==="LMS"||(L.left!=null&&L.left<1))return[];const out=[],at=L.g!=null?hm(L.g)+" PT":"",nx=L.nx!=null?"Stop "+L.nx:"the next stop";
@@ -613,7 +613,7 @@ function locFlags(r,v){const L=locOf(v);if(!L||v.s!==5||codeOf(r.dsp)==="LMS"||(
   if(L.age!=null&&L.age>=15){out.push({k:"nl",b:Math.floor((L.age-15)/15),t:"GPS not updating for "+L.age+" min",m:"the driver's location in Nash has not updated for "+L.age+" min (last at "+at+"). Please ask the driver to keep the Nash app open with location on."});return out}
   if(L.ds!=null&&L.ds<=0.3&&done>0&&L.left!=null&&L.left>=3)out.push({k:"st",b:Math.floor((L.g||0)/30),t:"back at the store, "+L.left+" stops left",m:"the driver's GPS shows them back at the store with "+L.left+" stops still to deliver (as of "+at+"). Please check with the driver."});
   if(L.cor!=null&&L.cor>=2)out.push({k:"off",b:Math.floor((L.g||0)/15),t:mi(L.cor)+" off the route",m:"the driver's GPS shows them about "+mi(L.cor)+" away from the route as of "+at+" ("+nx+" is "+mi(L.dn)+" away). Please check with the driver and confirm they are heading to "+nx+"."});
-  else if(L.dn0!=null&&L.dn!=null&&L.dn-L.dn0>=0.5&&L.dn>=1)out.push({k:"away",b:Math.floor((L.g||0)/15),t:"driving away from "+nx+" ("+mi(L.dn0)+" to "+mi(L.dn)+")",m:"the driver's GPS shows them moving away from "+nx+" (it was "+mi(L.dn0)+" away, now "+mi(L.dn)+" as of "+at+"). Please check the driver is on the way."});
+  else if(L.dm0!=null&&L.dm!=null&&L.dm-L.dm0>=0.5&&L.dm>=1)out.push({k:"away",b:Math.floor((L.g||0)/15),t:"driving away from the stops left ("+mi(L.dm0)+" to "+mi(L.dm)+")",m:"the driver's GPS shows them moving away from the stops still to deliver (the nearest was "+mi(L.dm0)+" away, now "+mi(L.dm)+" as of "+at+", with no delivery in between). Please check the driver is on the way."});
   if(L.pk!=null&&L.pk>=15&&L.dn!=null&&L.dn>=0.2)out.push({k:"pk",b:Math.floor((L.pk-15)/15),t:"parked "+L.pk+" min, "+mi(L.dn)+" from "+nx,m:"the driver has not moved for "+L.pk+" min (as of "+at+"), "+mi(L.dn)+" from "+nx+". Please check if everything is alright or if the driver needs help."});
   return out}
 const locLine=v=>{const L=locOf(v);return L&&L.g!=null?"GPS "+hm(L.g)+(L.dn!=null&&L.nx!=null?", "+mi(L.dn)+" from Stop "+L.nx:""):""};
@@ -1409,7 +1409,7 @@ async function applySheet(sp,day,std){const doc={title:sp.title,file:sp.file,she
 /* ---------- Fetch from Nash (site version, Foxdrop Fetch extension) ----------
    The extension reads the route rows on the agent's own open Nash screen, the same way the Board Sync bookmark does.
    No API and nothing runs by itself: only when someone presses Fetch from Nash. */
-const FX_EXT_VER="2.1.0";
+const FX_EXT_VER="2.1.1";
 function extVer(){return document.documentElement.getAttribute("data-fx-fetch")||""}
 function verLess(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)<(y[i]||0)}return false}
 const IS_EDGE=/Edg\//.test(navigator.userAgent),EXT_PAGE=IS_EDGE?"edge://extensions":"chrome://extensions",BROWSER=IS_EDGE?"Edge":"Chrome";
@@ -1871,7 +1871,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1212.0930",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1212.0945",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
