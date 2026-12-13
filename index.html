@@ -362,6 +362,7 @@ details.rules ul{margin:6px 0 0;padding-left:20px;max-width:900px}
         <button class="btn" id="b-view" title="Show vans as a table or as cards">Van view: table</button>
         <button class="btn" id="b-nashgrp" title="How Open in Nash names and groups the Nash tabs it opens">Nash tabs: group by time</button>
         <button class="btn" id="b-wagroup" title="The WhatsApp group every WhatsApp button sends to">WhatsApp group</button>
+        <button class="btn" id="b-wabot" title="A program for one PC that sends every Report item to the WhatsApp group by itself">WhatsApp auto-sender</button>
         <button class="btn" id="b-asked">Questions agents asked</button>
         <button class="btn" id="b-team">Team names</button>
         <button class="btn" id="b-snd">Reminder sound: on</button>
@@ -977,6 +978,10 @@ function waOpen(t,o){t=String(t||"").trim();if(!t)return;if(o&&o.img)return waOp
   showDlg("Send to "+(WAG.name||"the WhatsApp group"),'<p><b>Copied.</b> Where do you use WhatsApp on this computer? (Asked once.)</p><p><button class="btn wa" id="wa-app">Open the group in the WhatsApp app</button> <button class="btn wa" id="wa-web">Open the group in WhatsApp Web</button></p><p class="muted">Then press Ctrl+V and Enter in '+nm+'.</p><p><button class="btn" id="wa-pk">Chat list with the text typed in</button> <span class="muted">You click '+nm+' and press Enter, no paste.</span></p>');
   $("wa-pk").onclick=()=>{try{localStorage.setItem("fx-wamode","pick")}catch(e){}$("dlg").close();waPicker(t)};
   $("wa-app").onclick=()=>{try{localStorage.setItem("fx-wamode","app")}catch(e){}sent("app")};$("wa-web").onclick=()=>{try{localStorage.setItem("fx-wamode","web")}catch(e){}sent("web")}}
+$("b-wabot").onclick=()=>{document.querySelector("details.more").open=false;
+  showDlg("WhatsApp auto-sender",'<p>A small program for <b>one</b> computer. Every minute it checks this board\'s Report list and sends each new item to '+esc(WAG&&WAG.name||"the team WhatsApp group")+' through WhatsApp Web: the agent(s) covering that DSP tagged, the message pasted, the driver map attached for location and delivery-gap items. Then it marks the item Reported for everyone, and waits for the next one.</p>'+
+   '<ol><li>Download it and unzip it into a folder (for example E:\\FoxDrop Automation).</li><li>Double-click <b>Test WhatsApp Bot.bat</b> once: it types the first message into the group without sending it, so you can check it.</li><li>Then double-click <b>Start WhatsApp Bot.bat</b> and leave its windows open. The first time, sign in to the board in its window and scan the WhatsApp QR code; both are remembered.</li></ol>'+
+   '<p>'+(window.FX_HOSTED?'<a class="btn pri" href="/foxdrop-whatsapp-bot.zip" download>Download the WhatsApp auto-sender</a>':'Open the board at dispatch.lumisha.in to download it.')+'</p><p class="muted">Needs Python on that computer (python.org, tick "Add python.exe to PATH"). Run it on one computer only. If an agent is saved in WhatsApp under another name, set it in wa_bot_config.json (see README).</p>')};
 $("b-wagroup").onclick=()=>{document.querySelector("details.more").open=false;
   showDlg("WhatsApp group",'<p>Every WhatsApp button on the board opens this group with the message copied, ready for Ctrl+V and Enter. Set by a lead, once, for the whole team.</p>'+
    '<p><label>Group name<br><input id="wg-name" value="'+esc(WAG&&WAG.name||"Lumisha FoxDrop")+'" style="width:100%"></label></p>'+
@@ -1898,6 +1903,17 @@ function repOpen(){setTimeout(()=>{if(DLGRE===null&&$("dlg").open&&$("dlg-t").te
   REPCUR.forEach((x,k)=>{if(x.mp&&/^loc\|/.test(x.key)&&!REPD[x.key])repMap(k)})}
 async function repMark(x,on){if(!db||!writable){notify("This view can't save to the shared board.");return}const ref=db.doc("days/"+$("day").value+"/reported/"+x.key);
   try{if(on){REPD[x.key]={by:me||"",at:new Date().toISOString(),chat:x.chat,title:x.title};await ref.set(REPD[x.key])}else{delete REPD[x.key];await ref.delete()}}catch(e){notify("Could not save: "+String(e&&e.message||e).slice(0,80))}drawRep()}
+/* ---------- WhatsApp auto-sender hook (13 Dec): the Python bot on the dispatch PC reads the open Report items here, sends each to the
+   team group with the map and the agents of that DSP tagged, then marks it reported for everyone. Every DSP, whatever is picked on screen. */
+window.__fxBot={ver:1,
+  ready:()=>!!(db&&plan&&writable&&isToday()),
+  who:()=>me||"",
+  allItems:()=>{const keep=mine;mine=[];let I=[];try{I=incidents()}finally{mine=keep}return I},
+  items:function(){const I=this.allItems(),full=d=>{const r=rowsOf().find(q=>sn(q.dsp)===d);return r?r.dsp:""};
+    return I.filter(x=>!REPD[x.key]).map(x=>{const f=full(x.dsp);return{key:x.key,title:x.title,msg:x.msg,chat:x.chat,dsp:x.dsp||"",dspFull:f,agents:(cover[f]||[]).slice(),due:x.due||0,map:!!x.mp}}).sort((a,b)=>a.due-b.due)},
+  map:async function(key){const x=this.allItems().find(y=>y.key===key);if(!x||!x.mp)return null;const r=rowsOf().find(q=>slotId(q)===x.id),v=r?vansOf(r)[x.i]:null;if(!v)return null;try{const cv=await locMap(r,v,x.mpw||"",x.msg);return cv?cv.toDataURL("image/png"):null}catch(e){return null}},
+  mark:async function(key,by){const x=this.allItems().find(y=>y.key===key);if(!x)return false;if(REPD[x.key])return true;await repMark(x,true);try{logAct("WhatsApp bot sent: "+x.title.slice(0,100))}catch(e){}return !!REPD[x.key]},
+  wa:()=>WAG?{code:WAG.code||"",name:WAG.name||""}:null};
 $("dlg-b").addEventListener("click",async e=>{{const m=e.target.closest("[data-rmap]");if(m){repMap(+m.dataset.rmap);return}const q=e.target.closest("[data-rmcp]");if(q){const x=REPCUR[+q.dataset.rmcp];const ta=$("rpm"+q.dataset.rmcp),tx=ta?ta.value:"";const ok=x?await copyImg(x._blob&&x._drawn===tx?Promise.resolve(x._blob):mapBlobFor(x,tx),tx):false;q.textContent=ok?"Map copied":"Use Save picture";setTimeout(()=>q.textContent="Copy map",2000);return}}const c=e.target.closest("[data-rcp]");if(c){const t=$("rpm"+c.dataset.rcp);try{await navigator.clipboard.writeText(t.value);c.textContent="Copied"}catch(x){t.select();c.textContent="Press Ctrl+C"}setTimeout(()=>c.textContent="Copy",1500);return}
   const d=e.target.closest("[data-rdone2]");if(d){const x=REPCUR[+d.dataset.rdone2];if(x){await repMark(x,true);repOpen()}return}
   const u=e.target.closest("[data-rundo]");if(u){const x=REPCUR[+u.dataset.rundo];if(x){await repMark(x,false);repOpen()}return}});
@@ -1981,7 +1997,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1213.1045",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1213.1130",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
