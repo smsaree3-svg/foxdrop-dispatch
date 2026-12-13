@@ -853,6 +853,15 @@ const lateLine=(r,v)=>r.store+" - "+r.city+" - "+((v.d||"").trim()||"no driver y
 /* added under copied lists: the late-created vans in view, DSP by DSP */
 function lateFoot(rows){const L=byDsp(rows).map(([d,rs])=>{const l=vanLines(rs,(v,r)=>lateOf(r,v),lateLine);return l.length?"_"+sn(d)+"_\n"+l.join("\n"):""}).filter(Boolean);
   return L.length?"\n\n*Created late (after pending trip creation), times PT*\n"+L.join("\n"):""}
+/* earlier dispense times still open for these DSPs (Amit, 13 Dec): added under a pending creation report, each time in its own paragraph */
+function earlierOpen(dsps,beforeT){if(!dsps||!dsps.length)return"";const today=isToday(),now=ptNow().min,multi=dsps.length>1,out=[],pre=r=>multi?sn(r.dsp)+" - ":"";
+  waves().filter(([t])=>t<beforeT&&(!today||now>=t-5)).forEach(([t,list])=>{const rs=list.filter(r=>dsps.includes(r.dsp));if(!rs.length)return;
+    const nc=rs.filter(r=>!r.x).map(r=>[r,vansOf(r).filter(v=>v.s===0&&!v.wc).length]).filter(x=>x[1]).map(([r,n])=>pre(r)+r.store+" - "+r.city+" ("+n+")");
+    const pd=!today||now>=t?vanLines(rs,(v,r)=>v.s>=1&&v.s<=3&&!xWait(r,v),(r,v)=>pre(r)+r.store+" - "+((v.d||"").trim()||"driver?")+(v.b?" - Bay #"+String(v.b).replace(/^\s*bay\s*#?\s*/i,""):"")+(v.s<3?" ("+STAGES[v.s]+")":"")):[];
+    const tn=waveName(t,list).replace(/ PT$/,"").replace(/ \/ .*/,"");
+    if(nc.length)out.push("*"+tn+" - Pending trip creation*\n"+nc.join("\n"));
+    if(pd.length)out.push("*"+tn+" - Pending dispense*\n"+pd.join("\n"))});
+  return out.length?"\n\n*Earlier dispense times still open*\n\n"+out.join("\n\n"):""}
 /* an extra trip (Nash created more than the sheet) still without a driver is not chased: no pending driver / dispense / departure reports */
 const xWait=(r,v)=>!!(r&&r.x)&&v.s>=1&&v.s<=2; /* an extra trip is not chased for a driver or a check-in; it is followed once the driver is at the store (Dipayan, 11 Dec) */
 /* a DSP's vans in a lane: the planned trips first, then the extra trips Nash created beyond the dispense sheet in their own block */
@@ -870,7 +879,7 @@ function lanePosts(t){const list=(waves().find(w=>w[0]===t)||[0,[]])[1],wn=waveN
     if(l.length)out.push("*"+title.replace("{d}",sn(d))+"*\n\n"+l.join("\n")+(ex.length?"\n\n"+ex.join("\n\n"):""));
     else if(ex.length)out.push(allDone.replace("{d}",sn(d))+" except:\n\n"+ex.join("\n\n"));
     else out.push(allDone.replace("{d}",sn(d)))});return out.join("\n\n")};
-  posts.push(["Pending creation",per("Tracking "+wn+" Pending Trip Creation - {d}","*{d}* - All "+wn+" routes created ✅",rs=>rs.map(r=>[r,vansOf(r).filter(v=>v.s===0).length]).filter(x=>x[1]).map(([r,n])=>r.store+" - "+r.city+" ("+n+")"))]);
+  posts.push(["Pending creation",per("Tracking "+wn+" Pending Trip Creation - {d}","*{d}* - All "+wn+" routes created ✅",rs=>rs.map(r=>[r,vansOf(r).filter(v=>v.s===0).length]).filter(x=>x[1]).map(([r,n])=>r.store+" - "+r.city+" ("+n+")"))+earlierOpen([...new Set(list.map(r=>r.dsp))].filter(d=>!mine.length||mine.includes(d)),t)]);
   posts.push(["Pending driver assignment",per("Tracking "+wn+" Pending Driver Assignment - {d}","*{d}* - All "+wn+" drivers assigned ✅",rs=>rs.map(r=>[r,vansOf(r).filter(v=>v.s===1&&!r.x)]).filter(x=>x[1].length).map(([r,vs])=>r.store+" - "+r.city+" ("+vs.length+")"+(vs.some(v=>v.p)?" "+vs.map(v=>v.p).filter(Boolean).join(", "):"")),[0])]);
   posts.push(["Pending check-in",per("Tracking "+wn+" Pending Check-in - {d}","*{d}* - All "+wn+" drivers checked in ✅",rs=>vanLines(rs,(v,r)=>v.s===2&&!xWait(r,v),(r,v)=>r.store+" - "+(v.d||"driver?")+(v.n?" ("+v.n+")":"")),[0,1])]);
   posts.push(["Pending dispense",per("Tracking "+wn+" Pending Dispense - {d}"+tl,"*{d}* - All "+wn+" drivers dispensed ✅",rs=>vanLines(rs,(v,r)=>v.s>=1&&v.s<=3&&!xWait(r,v),(r,v)=>r.store+" - "+(v.d||"driver?")+(v.b?" (Bay "+v.b.replace(/^bay\s*#?/i,"")+(v.bp&&v.bp!==v.b?", was "+v.bp:"")+")":"")),[0])]);
@@ -1702,7 +1711,7 @@ function copyList(t,d,btn,sel,opt){const qq=$("q").value.trim(),allW=waves(qq?ma
   const opts=[
     ["All vans",()=>true,()=>{const out=["*"+wnm+" Routes*"];let n=0;groups.forEach(([k,rs])=>{out.push("","*_"+sn(k)+"_*");byT(rs).forEach(([lt,L])=>{if(multi)out.push(tl(lt));L.forEach(r=>vansOf(r).forEach(x=>{out.push(vanLine(r,x));n++}))})});out.push("","Total: "+n+" van"+(n===1?"":"s"));return out.join("\n")}],
     ["Planned vs created",v=>false,()=>tallyText(vis,wn),1],
-    ["Pending creation",v=>v.s===0,()=>per("Tracking "+wn+" Pending Trip Creation - {d}","*{d}* - All "+wn+" routes created ✅",rs=>rs.map(r=>[r,vansOf(r).filter(v=>v.s===0).length]).filter(x=>x[1]).map(([r,n])=>r.store+" - "+r.city+" ("+n+")"))],
+    ["Pending creation",v=>v.s===0,()=>per("Tracking "+wn+" Pending Trip Creation - {d}","*{d}* - All "+wn+" routes created ✅",rs=>rs.map(r=>[r,vansOf(r).filter(v=>v.s===0).length]).filter(x=>x[1]).map(([r,n])=>r.store+" - "+r.city+" ("+n+")"))+earlierOpen(groups.map(g=>g[0]),sel[0])],
     ["Pending driver",(v,r)=>v.s===1&&!r.x,()=>per("Tracking "+wn+" Pending Driver Assignment - {d}","*{d}* - All "+wn+" drivers assigned ✅",rs=>rs.map(r=>[r,vansOf(r).filter(v=>v.s===1&&!r.x).length]).filter(x=>x[1]).map(([r,n])=>r.store+" - "+r.city+" ("+n+")"),[0])],
     ["Pending check-in",(v,r)=>v.s===2&&!xWait(r,v),()=>per("Tracking "+wn+" Pending Check-in - {d}","*{d}* - All "+wn+" drivers checked in ✅",rs=>vanLines(rs,(v,r)=>v.s===2&&!xWait(r,v),(r,v)=>drv(r,v)+(v.n?" ("+v.n+")":"")),[0,1])],
     ["Pending dispense",(v,r)=>v.s>=1&&v.s<=3&&!xWait(r,v),()=>per("Tracking "+wn+" Pending Dispense - {d}","*{d}* - All "+wn+" drivers dispensed ✅",rs=>vanLines(rs,(v,r)=>v.s>=1&&v.s<=3&&!xWait(r,v),(r,v)=>drv(r,v)+(v.b?" - Bay #"+String(v.b).replace(/^\s*bay\s*#?\s*/i,"")+(v.bp&&v.bp!==v.b?" (changed from #"+v.bp+")":""):"")),[0])],
@@ -1819,7 +1828,7 @@ function incidents(){const out=[];if(!plan||!isToday())return out;const now=ptNo
     const nc=it.filter(x=>x.v.s===0&&!x.v.wc),rel=it.filter(x=>x.v.s===8),s1=it.filter(x=>x.v.s===1&&!x.r.x),s2=it.filter(x=>x.v.s===2&&!xWait(x.r,x.v)),pd=it.filter(x=>x.v.s>=1&&x.v.s<=3&&!xWait(x.r,x.v)),s4=it.filter(x=>x.v.s===4);
     const tn=n=>n+" trip"+(n>1?"s":"")+" not created";
     if(nc.length&&now>=t-5&&now<t+240)add({key:"mtc|"+t+"|"+g.dsp,chat:"internal",t,due:t-5,dsp:d,title:d+" "+wn+": "+tn(nc.length)+" at T-5",why:"Report missing trips at T-5 and follow up with WMT.",
-      msg:"*Missing Trip Creation - "+wn+" Dispense*\n\n*"+g.dsp+" - "+nc.length+" trip"+(nc.length>1?"s":"")+"*\n"+byStore(nc).map(([s,n])=>"Store "+s+" "+tn(n)+" (Hold)").join("\n")});
+      msg:"*Missing Trip Creation - "+wn+" Dispense*\n\n*"+g.dsp+" - "+nc.length+" trip"+(nc.length>1?"s":"")+"*\n"+byStore(nc).map(([s,n])=>"Store "+s+" "+tn(n)+" (Hold)").join("\n")+earlierOpen([g.dsp],t)});
     if(nc.length&&now>=t+240)add({key:"rls|"+t+"|"+g.dsp,chat:"dsp",t,due:t+240,dsp:d,title:d+" "+wn+": "+tn(nc.length)+" after 4 hours, release",why:"Trips still not created at T+4h are released. Then mark the vans Released on the board.",
       msg:"*"+d+" - "+wn+" trips not created after 4 hours*\n\n"+byStore(nc).map(([s,n])=>s+" ("+n+")").join("\n")+"\n\nThese trips were not created within 4 hours of dispense, so the drivers can be released. Please confirm once released. Thank you."});
     if(rel.length&&now>=t+255)add({key:"wmtrel|"+t+"|"+g.dsp,chat:"internal",t,due:t+255,dsp:d,title:d+" "+wn+": WMT release notice",why:"At T+4h15m tag WMT with each released route on its own line.",
@@ -1972,7 +1981,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1213.1030",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1213.1045",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
