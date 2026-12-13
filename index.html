@@ -334,7 +334,7 @@ details.rules ul{margin:6px 0 0;padding-left:20px;max-width:900px}
 <label for="s-code">Team code (6+ characters)</label><input id="s-code" autocomplete="off">
 <label for="s-acode">Lead code (8+ characters)</label><input id="s-acode" autocomplete="off">
 <button id="s-go">Save the codes and open the board</button><p id="s-msg"></p></div></div></div>
-<script>window.FX_SEED={"team":{"names":["Amit","Harshil","Anoushka","Dipayan","Pritha","Soma","Rishabh","Francina","Roopanjana","Kaustubh","Vikram","Aman","Anirudh"]}};if(/[?&]setup\b/.test(location.search))document.addEventListener("DOMContentLoaded",function(){var b=document.getElementById("g-setup");if(b)b.hidden=false});</script>
+<script>window.FX_SEED={"team":{"names":["Amit","Harshil","Anoushka","Dipayan","Pritha","Soma","Rishabh","Francina","Rupanjana","Kaustubh","Vikram","Aman","Anirudh"]}};if(/[?&]setup\b/.test(location.search))document.addEventListener("DOMContentLoaded",function(){var b=document.getElementById("g-setup");if(b)b.hidden=false});</script>
 
 <header class="top">
   <div class="hrow"><h1>Foxdrop Dispatch Board</h1>
@@ -467,8 +467,9 @@ const tRel=(t,now)=>{const d=now-t,a=Math.abs(d),h=Math.floor(a/60),m=a%60;retur
 let db=null,user=null,uid=null,canPlan=false,writable=true;
 let AGX={};let plan=null,slots={},extras={},cover={},mine=[],wave="all",unsubs=[],timer=null;
 const PLAN_SEED={title:"",rows:[]};
-const AGENTS0=["Amit","Harshil","Anoushka","Dipayan","Pritha","Soma","Rishabh","Francina","Roopanjana","Kaustubh","Vikram","Aman","Anirudh"];
-let team=AGENTS0.slice(),me="";try{me=localStorage.getItem("fx-agent")||""}catch(e){}
+const RENAMED={"Roopanjana":"Rupanjana"},rnA=a=>RENAMED[a]||a;
+const AGENTS0=["Amit","Harshil","Anoushka","Dipayan","Pritha","Soma","Rishabh","Francina","Rupanjana","Kaustubh","Vikram","Aman","Anirudh"];
+let team=AGENTS0.slice(),me="";try{me=localStorage.getItem("fx-agent")||"";if(RENAMED[me]){me=rnA(me);localStorage.setItem("fx-agent",me)}}catch(e){}
 const akey=s=>String(s||"").replace(/[^A-Za-z0-9]+/g,"_");
 const store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||"null");localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
 $("day").value=ptNow().day;
@@ -1656,7 +1657,7 @@ function listen(){unsubs.forEach(u=>u());unsubs=[];PREVS={};CHG={};slots={};serv
   LOCM={};unsubs.push(db.doc("days/"+day+"/meta/loc").onSnapshot(d=>{const x=d.exists&&d.data();LOCM={};if(x&&Array.isArray(x.r))x.r.forEach(a=>{if(Array.isArray(a)&&a[0])LOCM[a[0]]=a});renderSoon()},()=>{}));
   unsubs.push(db.doc("days/"+day+"/meta/prov").onSnapshot(d=>{PROVL=(d.exists&&d.data()&&d.data().m)||{};renderSoon()},()=>{}));
   unsubs.push(db.collection("days/"+day+"/agents").onSnapshot(s=>{AGX={};s.docs.forEach(d=>{const x=d.data();if(x&&x.agent)AGX[x.agent]=x});try{drawWho()}catch(e){}},()=>{}));setTimeout(agentPing,5000);
-  let firstCover=true;unsubs.push(db.collection("days/"+day+"/cover").onSnapshot(s=>{cover={};s.docs.forEach(d=>{const x=d.data();if(x&&x.dsp&&x.agent)(cover[x.dsp]=cover[x.dsp]||[]).push(x.agent)});
+  let firstCover=true;unsubs.push(db.collection("days/"+day+"/cover").onSnapshot(s=>{cover={};s.docs.forEach(d=>{const x=d.data();if(x&&x.dsp&&x.agent){const a=rnA(x.agent);if(!(cover[x.dsp]=cover[x.dsp]||[]).includes(a))cover[x.dsp].push(a);if(a!==x.agent&&writable){const nx=Object.assign({},x,{agent:a});db.doc("days/"+day+"/cover/"+akey(x.dsp)+"__"+akey(a)).set(nx).then(()=>db.doc("days/"+day+"/cover/"+d.id).delete()).catch(()=>{})}}});
     if(firstCover&&me){firstCover=false;const mineNow=Object.keys(cover).filter(d=>cover[d].includes(me));if(mineNow.length){mine=mineNow;store("fx-dsps",mine)}}
     drawChips();render();drawStart();drawWho();coverHook(s);if($("dlg").open&&$("dlg").dataset.kind==="assign"&&$("asg-box"))$("asg-box").innerHTML=assignHtml()},()=>{}));coverSeen=null;notes=[];notesFirst=true;drawNotes();notesListen(day);repListen(day)}
 $("day").addEventListener("change",()=>{if(db)listen();else{slots={};extras={};render()}});
@@ -1997,7 +1998,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1213.1145",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1213.1325",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
@@ -2175,7 +2176,7 @@ drawChips();render();drawStart();drawMe();if(!me)claude.use("db").then(()=>setTi
   DBSTATE="ready";
   try{uid=user?await user.id():null;canPlan=user?!!(await user.canEdit()):false;const w=user?await user.can("data.write"):null;if(w===false){writable=false;note("You can view this board but not change it. Your team code may have changed. Reload the page and enter the new one.")}}catch(e){}
   db.doc("team/wa").onSnapshot(s=>{const x=s.exists?s.data():null;WAG=x&&x.code?{code:x.code,name:x.name||""}:null},()=>{});
-  db.doc("team/agents").onSnapshot(s=>{const n=s.exists&&Array.isArray(s.data().names)?s.data().names:null;team=n&&n.length?n:AGENTS0.slice();drawMe();drawWho()},()=>{});
+  db.doc("team/agents").onSnapshot(s=>{const n=s.exists&&Array.isArray(s.data().names)?s.data().names:null;team=n&&n.length?[...new Set(n.map(rnA))]:AGENTS0.slice();if(n&&n.some(a=>RENAMED[a])&&writable){db.doc("team/agents").set({names:team},{merge:true}).catch(()=>{})}drawMe();drawWho()},()=>{});
   db.doc("plans/current").onSnapshot(s=>{basePlan=s.exists?s.data():null;usePlan()},e=>note("The plan could not be loaded ("+e.code+")."));
   listen();if(canPlan)setTimeout(tidyOld,20000)})();
 /* The store holds 25,000 documents. A day uses about 200, so days older than 45 days are removed, one day per visit by the owner or an Editor. */
