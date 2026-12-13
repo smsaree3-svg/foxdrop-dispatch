@@ -1911,7 +1911,8 @@ window.__fxBot={ver:1,
   who:()=>me||"",
   allItems:()=>{const keep=mine;mine=[];let I=[];try{I=incidents()}finally{mine=keep}return I},
   items:function(){const I=this.allItems(),full=d=>{const r=rowsOf().find(q=>sn(q.dsp)===d);return r?r.dsp:""};
-    return I.filter(x=>!REPD[x.key]).map(x=>{const f=full(x.dsp);return{key:x.key,title:x.title,msg:x.msg,chat:x.chat,dsp:x.dsp||"",dspFull:f,agents:(cover[f]||[]).slice(),due:x.due||0,map:!!x.mp}}).sort((a,b)=>a.due-b.due)},
+    const jobOfX=x=>{if(!x.mp)return"";const r=rowsOf().find(q=>slotId(q)===x.id),v=r?vansOf(r)[x.i]:null;return v&&/^job_[A-Za-z0-9]+$/.test(v.j||"")?v.j:""};
+    return I.filter(x=>!REPD[x.key]).map(x=>{const f=full(x.dsp);return{key:x.key,title:x.title,msg:x.msg,chat:x.chat,dsp:x.dsp||"",dspFull:f,agents:(cover[f]||[]).slice(),due:x.due||0,map:!!x.mp,job:jobOfX(x)}}).sort((a,b)=>a.due-b.due)},
   map:async function(key){const x=this.allItems().find(y=>y.key===key);if(!x||!x.mp)return null;const r=rowsOf().find(q=>slotId(q)===x.id),v=r?vansOf(r)[x.i]:null;if(!v)return null;try{const cv=await locMap(r,v,x.mpw||"",x.msg);return cv?cv.toDataURL("image/png"):null}catch(e){return null}},
   mark:async function(key,by){const x=this.allItems().find(y=>y.key===key);if(!x)return false;if(REPD[x.key])return true;await repMark(x,true);try{logAct("WhatsApp bot sent: "+x.title.slice(0,100))}catch(e){}return !!REPD[x.key]},
   wa:()=>WAG?{code:WAG.code||"",name:WAG.name||""}:null};
@@ -1998,7 +1999,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1213.1325",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1213.1445",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
