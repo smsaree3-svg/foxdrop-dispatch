@@ -979,9 +979,9 @@ function waOpen(t,o){t=String(t||"").trim();if(!t)return;if(o&&o.img)return waOp
   $("wa-pk").onclick=()=>{try{localStorage.setItem("fx-wamode","pick")}catch(e){}$("dlg").close();waPicker(t)};
   $("wa-app").onclick=()=>{try{localStorage.setItem("fx-wamode","app")}catch(e){}sent("app")};$("wa-web").onclick=()=>{try{localStorage.setItem("fx-wamode","web")}catch(e){}sent("web")}}
 $("b-wabot").onclick=()=>{document.querySelector("details.more").open=false;
-  showDlg("WhatsApp auto-sender",'<p>A small program for <b>one</b> computer. Every minute it checks this board\'s Report list and sends each new item to '+esc(WAG&&WAG.name||"the team WhatsApp group")+' through WhatsApp Web: the agent(s) covering that DSP tagged, the message pasted, the driver map attached for location and delivery-gap items. Then it marks the item Reported for everyone, and waits for the next one.</p>'+
-   '<ol><li>Download it and unzip it into a folder (for example E:\\FoxDrop Automation).</li><li>Double-click <b>Test WhatsApp Bot.bat</b> once: it types the first message into the group without sending it, so you can check it.</li><li>Then double-click <b>Start WhatsApp Bot.bat</b> and leave its windows open. The first time, sign in to the board in its window and scan the WhatsApp QR code; both are remembered.</li></ol>'+
-   '<p>'+(window.FX_HOSTED?'<a class="btn pri" href="/foxdrop-whatsapp-bot.zip" download>Download the WhatsApp auto-sender</a>':'Open the board at dispatch.lumisha.in to download it.')+'</p><p class="muted">Needs Python on that computer (python.org, tick "Add python.exe to PATH"). Run it on one computer only. If an agent is saved in WhatsApp under another name, set it in wa_bot_config.json (see README).</p>')};
+  showDlg("WhatsApp auto-sender",'<p>A small program for <b>one</b> computer. Every minute it checks this board\'s Report list and sends each new item to '+esc(WAG&&WAG.name||"the team WhatsApp group")+' in the WhatsApp app with the group link: the agent(s) covering that DSP tagged, the message pasted, the driver map attached for location and delivery-gap items. Then it marks the item Reported for everyone, and waits for the next one.</p>'+
+   '<ol><li>Download it and unzip it into a folder (for example E:\\FoxDrop Automation).</li><li>Double-click <b>Test WhatsApp Bot.bat</b> once: it types the first message into the group without sending it, so you can check it.</li><li>Then double-click <b>Start WhatsApp Bot.bat</b> and leave its windows open. The first time, sign in to the board in its window (remembered).</li></ol>'+
+   '<p>'+(window.FX_HOSTED?'<a class="btn pri" href="/foxdrop-whatsapp-bot.zip" download>Download the WhatsApp auto-sender</a>':'Open the board at dispatch.lumisha.in to download it.')+'</p><p class="muted">Needs the WhatsApp app signed in and Python on that computer (python.org, tick "Add python.exe to PATH"). Keep that PC unlocked and do not type on it while it sends. Run it on one computer only. If an agent is saved in WhatsApp under another name, set it in wa_bot_config.json (see README).</p>')};
 $("b-wagroup").onclick=()=>{document.querySelector("details.more").open=false;
   showDlg("WhatsApp group",'<p>Every WhatsApp button on the board opens this group with the message copied, ready for Ctrl+V and Enter. Set by a lead, once, for the whole team.</p>'+
    '<p><label>Group name<br><input id="wg-name" value="'+esc(WAG&&WAG.name||"Lumisha FoxDrop")+'" style="width:100%"></label></p>'+
@@ -1997,7 +1997,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1213.1130",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1213.1145",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
