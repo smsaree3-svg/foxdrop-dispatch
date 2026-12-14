@@ -106,6 +106,9 @@ $g("s-go").onclick=async()=>{const c=$g("s-code").value.trim(),a=$g("s-acode").v
   m.textContent="Done. Share the team code with your agents and keep the lead code for leads.";m.className="ok";setTimeout(ready,900)};
 /* used by "Change team code" inside the board (leads only) */
 window.FX_CHANGE_CODES=async(oldA,c,a)=>{await set(ref(fdb,"config/secret"),{code:c,admin:a,confirm:oldA,at:new Date().toISOString()});LS.set("fx-code",c);LS.set("fx-acode",a);await open(c,a);return isLead};
+/* lead code typed inside the board (e.g. Report types): lead rights for a moment, then back to agent */
+window.FX_LEAD_UNLOCK=async a=>{const code=LS.get("fx-code");if(!code||!a)return false;const ok=await join(code,a);if(ok)isLead=true;return ok};
+window.FX_LEAD_RELOCK=async()=>{const code=LS.get("fx-code");if(code&&!LS.get("fx-acode")&&await join(code,""))isLead=false};
 start();
 </script>
 
@@ -324,6 +327,7 @@ details.rules ul{margin:6px 0 0;padding-left:20px;max-width:900px}
 @media(prefers-reduced-motion:no-preference){.meter i{transition:width .4s}}
 .fetchbox{border:1px solid var(--org);background:var(--orgsoft);border-radius:10px;padding:4px 12px 8px;margin:0 0 12px}.fetchbox p{margin:8px 0}.steps{padding-left:22px;margin:10px 0}.steps li{margin:0 0 10px;line-height:1.5}.fetchstate{border:1px dashed var(--line);border-radius:8px;padding:10px 12px;font-weight:600}.fetchstate.ok{border:1px solid var(--ok);color:var(--ok)}.autorow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.autorow select{background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 6px}.dsp h3 .cpl{margin-left:8px;font:600 12px/1 inherit;vertical-align:middle;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:5px 9px;cursor:pointer}.dsp h3 .cpl:hover{border-color:var(--org);color:var(--org)}
 .dsp h3 a.cpl{text-decoration:none;display:inline-block}.lacts a.btn{text-decoration:none;color:inherit;display:inline-flex;align-items:center}.cplopts{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.cplopts .btn b{margin-left:4px;opacity:.8}#cpl-pre{max-height:45vh;overflow:auto;white-space:pre-wrap}.pip .nashbehind{font-weight:500;opacity:.75;font-size:.85em}.van.dim{opacity:.32}.van.dim:hover{opacity:.8}#b-copyf{white-space:nowrap}.wbar{flex-wrap:wrap}.stbar{flex:1 0 100%;display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;align-items:center;gap:5px;padding:4px max(4vw,16px) 7px;margin-right:calc(-1*max(4vw,16px))}.stbar .sthead{flex:0 0 auto;font:600 13px/1 inherit;color:var(--ink2);margin-right:4px}.stc{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:5px 9px;font:500 12.5px/1 inherit;cursor:pointer;white-space:nowrap}.stc i{width:9px;height:9px;border-radius:50%;display:inline-block}.stc b{font-weight:700}.stc.zero{opacity:.45}.stc[aria-pressed=true]{border-color:var(--org);background:var(--orgsoft);box-shadow:0 0 0 1px var(--org) inset}.stbar .stcopy{margin-left:auto;flex:0 0 auto;padding:5px 11px;min-height:0;font-size:12.5px}.oldext{color:#ffb4a8;font-weight:600}.sstop{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0 0 10px;background:var(--card,transparent)}.sshead{margin:0 0 6px}.ssr{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0}.ssk{min-width:72px;font-size:12px;opacity:.75}.ssv{flex:1 1 160px;font-weight:600;word-break:break-word}.ssr .btn{padding:3px 8px;font-size:12px}.ssroute,.ssfoot{margin:6px 0 0;font-size:12px}.sslinks{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.pip.chg{box-shadow:0 0 0 2px var(--org);animation:chg 1.2s ease-in-out 4}@keyframes chg{50%{box-shadow:0 0 0 5px rgba(225,100,30,.35)}}.rv h3{margin:14px 0 4px;font-size:15px}.rv ul{margin:4px 0 8px;padding-left:20px}.rv li{margin:2px 0}.rv .ok{color:var(--ok)}.rv .bad{color:#ffb4a8}.xblock{margin-top:10px;padding:8px 10px;border:1px dashed var(--line,#c9c4bb);border-radius:10px;background:rgba(225,100,30,.05)}.xblock h4{margin:0 0 8px;font-size:.95em}.xtag{display:inline-block;padding:1px 7px;border-radius:999px;background:#E1641E;color:#fff;font-size:.75em;font-weight:700;vertical-align:middle}.cpltimes{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.cpltimes .sbtn.on{background:#E1641E;color:#fff;border-color:#E1641E}.rtrow{display:block;padding:6px 2px;border-bottom:1px solid var(--line);cursor:pointer}.rtrow input{width:18px;height:18px;vertical-align:-3px;margin-right:6px}
+.rtlock{margin:8px 0 4px;padding:10px;border:1px solid var(--line);border-radius:8px}.rtlock input{font:16px Barlow,sans-serif;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--ink);width:160px}
 </style></head><body>
 <div id="gate" hidden><div class="gc"><h1>Foxdrop Dispatch Board</h1>
 <div id="g-main"><p>Lumisha dispatch team. Type the team code your lead gave you. You only do this once on this computer.</p>
@@ -738,12 +742,19 @@ $("b-wmt").onclick=openWmtCancel;
 $("b-view").onclick=()=>{const n=vanView()==="table"?"cards":"table";try{localStorage.setItem("fx-view",n)}catch(e){}$("b-view").textContent="Van view: "+n;render()};$("b-view").textContent="Van view: "+vanView();
 $("b-nashgrp").onclick=()=>{const i=NASHGRP.findIndex(x=>x[0]===nashGrp()),n=NASHGRP[(i+1)%NASHGRP.length][0];try{localStorage.setItem("fx-nashgrp",n)}catch(e){}drawNashGrp();render()};drawNashGrp();
 $("b-reptypes").onclick=()=>{document.querySelector("details.more").open=false;openRepTypes()};
-function openRepTypes(){const can=canPlan&&writable;
+let RT_UNLOCK=false;
+function openRepTypes(){const can=(canPlan||RT_UNLOCK)&&writable;
   const row=([id,lab,d])=>'<label class="rtrow"><input type="checkbox" data-rt="'+esc(id)+'"'+(repOn(id)?" checked":"")+(can?"":" disabled")+'> <b>'+esc(lab)+'</b>'+(d?' <span class="muted">'+esc(d)+'</span>':'')+'</label>';
   const who=REPOFF&&REPOFF.by?'<p class="muted">Last changed by '+esc(REPOFF.by)+(REPOFF.at?" at "+esc(clockOf(REPOFF.at))+" PT":"")+'.</p>':'';
-  showDlg("Report types",'<p class="muted">Ticked = on. A type turned off is not listed in Report, does not ring, and the WhatsApp auto-sender does not post it, for the whole team, every day, until it is turned on again. The board still reads Nash and shows the same information on the routes.'+(can?"":" <b>Only the board owner or a lead can change these.</b>")+'</p>'+
+  showDlg("Report types",'<p class="muted">Ticked = on. A type turned off is not listed in Report, does not ring, and the WhatsApp auto-sender does not post it, for the whole team, every day, until it is turned on again. The board still reads Nash and shows the same information on the routes.'+(can?"":"")+'</p>'+(can?"":'<div class="rtlock"><b>Locked.</b> Type the lead code to change these: <input id="rt-code" type="password" autocomplete="off" placeholder="Lead code"> <button class="btn pri" id="rt-unlock">Unlock</button> <span class="muted" id="rt-umsg"></span></div>')+
     REPTYPES.map(([g,L])=>'<h3 class="nh">'+esc(g)+'</h3>'+L.map(row).join("")).join("")+who+'<p class="muted" id="rt-msg"></p>');
-  if(!can)return;
+  if(!can){const go=async()=>{const c=$("rt-code").value.trim(),m=$("rt-umsg");if(!c){m.textContent="Type the lead code.";return}
+      m.textContent="Checking...";let ok=false;try{ok=window.FX_LEAD_UNLOCK?await window.FX_LEAD_UNLOCK(c):false}catch(e){ok=false}
+      if(!ok){m.textContent="That code is not right.";return}
+      RT_UNLOCK=true;logAct("Report types unlocked with the lead code");
+      const d=$("dlg");if(d)d.addEventListener("close",()=>{RT_UNLOCK=false;try{window.FX_LEAD_RELOCK&&window.FX_LEAD_RELOCK()}catch(e){}},{once:true});
+      openRepTypes()};
+    $("rt-unlock").onclick=go;$("rt-code").addEventListener("keydown",e=>{if(e.key==="Enter")go()});return}
   document.querySelectorAll("[data-rt]").forEach(cb=>cb.onchange=async()=>{const id=cb.dataset.rt,on=cb.checked,m=Object.assign({},REPOFF&&REPOFF.on||{});m[id]=on;
     const lab=(REPTYPES.flatMap(g=>g[1]).find(x=>x[0]===id)||[id,id])[1];
     try{await db.doc("team/reports").set({on:m,by:me||"",at:new Date().toISOString()});REPOFF={on:m,by:me||"",at:new Date().toISOString()};
@@ -2024,7 +2035,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1214.0630",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1214.0700",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
