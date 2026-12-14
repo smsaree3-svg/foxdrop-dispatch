@@ -747,7 +747,7 @@ function openRepTypes(){const can=(canPlan||RT_UNLOCK)&&writable;
   const row=([id,lab,d])=>'<label class="rtrow"><input type="checkbox" data-rt="'+esc(id)+'"'+(repOn(id)?" checked":"")+(can?"":" disabled")+'> <b>'+esc(lab)+'</b>'+(d?' <span class="muted">'+esc(d)+'</span>':'')+'</label>';
   const who=REPOFF&&REPOFF.by?'<p class="muted">Last changed by '+esc(REPOFF.by)+(REPOFF.at?" at "+esc(clockOf(REPOFF.at))+" PT":"")+'.</p>':'';
   showDlg("Report types",'<p class="muted">Ticked = on. A type turned off is not listed in Report, does not ring, and the WhatsApp auto-sender does not post it, for the whole team, every day, until it is turned on again. The board still reads Nash and shows the same information on the routes.'+(can?"":"")+'</p>'+(can?"":'<div class="rtlock"><b>Locked.</b> Type the lead code to change these: <input id="rt-code" type="password" autocomplete="off" placeholder="Lead code"> <button class="btn pri" id="rt-unlock">Unlock</button> <span class="muted" id="rt-umsg"></span></div>')+
-    (can?"":"")+'<h3 class="nh">Who gets reported</h3><label class="rtrow"><input type="checkbox" id="rt-only"'+(REPOFF&&REPOFF.onlyAssigned?" checked":"")+(can?"":" disabled")+'> <b>Only DSPs with an agent assigned</b> <span class="muted">Issues on a DSP nobody has picked today (On today / Assign) are not reported. Unticked: every DSP is reported.</span></label>'+
+    (can?"":"")+'<h3 class="nh">Who gets reported</h3><label class="rtrow"><input type="checkbox" id="rt-only"'+(REPOFF&&REPOFF.onlyAssigned?" checked":"")+(can?"":" disabled")+'> <b>Only DSPs with an agent assigned</b> <span class="muted">Issues on a DSP nobody has picked today (On today / Assign) are not reported. Unticked: every DSP is reported.</span></label><label class="rtrow"><input type="checkbox" id="rt-maps"'+(repMapsOn()?" checked":"")+(can?"":" disabled")+'> <b>Send map pictures</b> <span class="muted">The WhatsApp auto-sender posts Nash\'s map before driver location and delivery-gap reports. Unticked: text only.</span></label>'+
     REPTYPES.map(([g,L])=>'<h3 class="nh">'+esc(g)+'</h3>'+L.map(row).join("")).join("")+who+'<p class="muted" id="rt-msg"></p>');
   if(!can){const go=async()=>{const c=$("rt-code").value.trim(),m=$("rt-umsg");if(!c){m.textContent="Type the lead code.";return}
       m.textContent="Checking...";let ok=false;try{ok=window.FX_LEAD_UNLOCK?await window.FX_LEAD_UNLOCK(c):false}catch(e){ok=false}
@@ -756,13 +756,17 @@ function openRepTypes(){const can=(canPlan||RT_UNLOCK)&&writable;
       const d=$("dlg");if(d)d.addEventListener("close",()=>{RT_UNLOCK=false;try{window.FX_LEAD_RELOCK&&window.FX_LEAD_RELOCK()}catch(e){}},{once:true});
       openRepTypes()};
     $("rt-unlock").onclick=go;$("rt-code").addEventListener("keydown",e=>{if(e.key==="Enter")go()});return}
+  $("rt-maps").onchange=async e=>{const v=e.target.checked;
+    try{const nx={on:Object.assign({},REPOFF&&REPOFF.on||{}),onlyAssigned:!!(REPOFF&&REPOFF.onlyAssigned),maps:v,by:me||"",at:new Date().toISOString()};await db.doc("team/reports").set(nx);REPOFF=nx;
+      $("rt-msg").textContent=v?"Map pictures are sent again with location reports.":"No more map pictures: reports go as text only.";logAct("Report map pictures "+(v?"on":"off"))}
+    catch(err){e.target.checked=!v;$("rt-msg").textContent="Could not save ("+(err&&err.code||err)+")."}};
   $("rt-only").onchange=async e=>{const v=e.target.checked;
-    try{const nx={on:Object.assign({},REPOFF&&REPOFF.on||{}),onlyAssigned:v,by:me||"",at:new Date().toISOString()};await db.doc("team/reports").set(nx);REPOFF=nx;
+    try{const nx={on:Object.assign({},REPOFF&&REPOFF.on||{}),onlyAssigned:v,maps:repMapsOn(),by:me||"",at:new Date().toISOString()};await db.doc("team/reports").set(nx);REPOFF=nx;
       $("rt-msg").textContent=v?"Only DSPs with an agent assigned are reported now, for the team.":"Every DSP is reported again, for the team.";logAct("Report: only assigned DSPs "+(v?"on":"off"));renderSoon()}
     catch(err){e.target.checked=!v;$("rt-msg").textContent="Could not save ("+(err&&err.code||err)+")."}};
   document.querySelectorAll("[data-rt]").forEach(cb=>cb.onchange=async()=>{const id=cb.dataset.rt,on=cb.checked,m=Object.assign({},REPOFF&&REPOFF.on||{});m[id]=on;
     const lab=(REPTYPES.flatMap(g=>g[1]).find(x=>x[0]===id)||[id,id])[1];
-    try{const nx={on:m,onlyAssigned:!!(REPOFF&&REPOFF.onlyAssigned),by:me||"",at:new Date().toISOString()};await db.doc("team/reports").set(nx);REPOFF=nx;
+    try{const nx={on:m,onlyAssigned:!!(REPOFF&&REPOFF.onlyAssigned),maps:repMapsOn(),by:me||"",at:new Date().toISOString()};await db.doc("team/reports").set(nx);REPOFF=nx;
       $("rt-msg").textContent=lab+(on?" turned on":" turned off")+" for the team.";logAct("Report type "+(on?"on":"off")+": "+lab);renderSoon()}
     catch(e){cb.checked=!on;$("rt-msg").textContent="Could not save ("+(e&&e.code||e)+")."}})}
 $("b-team").onclick=()=>{document.querySelector("details.more").open=false;
@@ -1862,6 +1866,7 @@ const REPTYPES=[["Trip creation",[["mtc","Trips not created at T-5","Missing tri
 const REPDEF_OFF={"loc:late":1};let REPOFF=null;
 function repType(k){const p=String(k).split("|");return p[0]==="loc"?"loc:"+p[1]:p[0]}
 function repOn(id){const m=REPOFF&&REPOFF.on||{};return Object.prototype.hasOwnProperty.call(m,id)?!!m[id]:!REPDEF_OFF[id]}
+function repMapsOn(){return !!(REPOFF&&REPOFF.maps===true)} /* map pictures for the WhatsApp auto-sender: off unless turned on (team, 14 Dec) */
 function repOffCount(){let n=0;REPTYPES.forEach(([,L])=>L.forEach(([id])=>{if(!repOn(id))n++}));return n}
 const repKey=s=>String(s).replace(/[.#$\[\]\/\s]+/g,"_").slice(0,150);
 const isPeak=day=>{const md=+String(day).slice(5,7)*100+ +String(day).slice(8,10);return md>=1111||md<=102};
@@ -1954,7 +1959,7 @@ window.__fxBot={ver:1,
   allItems:()=>{const keep=mine;mine=[];let I=[];try{I=incidents()}finally{mine=keep}return I},
   items:function(){const I=this.allItems(),full=d=>{const r=rowsOf().find(q=>sn(q.dsp)===d);return r?r.dsp:""};
     const jobOfX=x=>{if(!x.mp)return"";const r=rowsOf().find(q=>slotId(q)===x.id),v=r?vansOf(r)[x.i]:null;return v&&/^job_[A-Za-z0-9]+$/.test(v.j||"")?v.j:""};
-    return I.filter(x=>!REPD[x.key]).map(x=>{const f=full(x.dsp);return{key:x.key,title:x.title,msg:x.msg,chat:x.chat,dsp:x.dsp||"",dspFull:f,agents:(cover[f]||[]).slice(),due:x.due||0,map:!!x.mp,job:jobOfX(x)}}).sort((a,b)=>a.due-b.due)},
+    return I.filter(x=>!REPD[x.key]).map(x=>{const f=full(x.dsp);return{key:x.key,title:x.title,msg:x.msg,chat:x.chat,dsp:x.dsp||"",dspFull:f,agents:(cover[f]||[]).slice(),due:x.due||0,map:!!x.mp&&repMapsOn(),job:repMapsOn()?jobOfX(x):""}}).sort((a,b)=>a.due-b.due)},
   map:async function(key){const x=this.allItems().find(y=>y.key===key);if(!x||!x.mp)return null;const r=rowsOf().find(q=>slotId(q)===x.id),v=r?vansOf(r)[x.i]:null;if(!v)return null;try{const cv=await locMap(r,v,x.mpw||"",x.msg);return cv?cv.toDataURL("image/png"):null}catch(e){return null}},
   mark:async function(key,by){const x=this.allItems().find(y=>y.key===key);if(!x)return false;if(REPD[x.key])return true;await repMark(x,true);try{logAct("WhatsApp bot sent: "+x.title.slice(0,100))}catch(e){}return !!REPD[x.key]},
   wa:()=>WAG?{code:WAG.code||"",name:WAG.name||""}:null};
@@ -2041,7 +2046,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1214.0730",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1214.0800",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
