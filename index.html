@@ -747,6 +747,7 @@ function openRepTypes(){const can=(canPlan||RT_UNLOCK)&&writable;
   const row=([id,lab,d])=>'<label class="rtrow"><input type="checkbox" data-rt="'+esc(id)+'"'+(repOn(id)?" checked":"")+(can?"":" disabled")+'> <b>'+esc(lab)+'</b>'+(d?' <span class="muted">'+esc(d)+'</span>':'')+'</label>';
   const who=REPOFF&&REPOFF.by?'<p class="muted">Last changed by '+esc(REPOFF.by)+(REPOFF.at?" at "+esc(clockOf(REPOFF.at))+" PT":"")+'.</p>':'';
   showDlg("Report types",'<p class="muted">Ticked = on. A type turned off is not listed in Report, does not ring, and the WhatsApp auto-sender does not post it, for the whole team, every day, until it is turned on again. The board still reads Nash and shows the same information on the routes.'+(can?"":"")+'</p>'+(can?"":'<div class="rtlock"><b>Locked.</b> Type the lead code to change these: <input id="rt-code" type="password" autocomplete="off" placeholder="Lead code"> <button class="btn pri" id="rt-unlock">Unlock</button> <span class="muted" id="rt-umsg"></span></div>')+
+    (can?"":"")+'<h3 class="nh">Who gets reported</h3><label class="rtrow"><input type="checkbox" id="rt-only"'+(REPOFF&&REPOFF.onlyAssigned?" checked":"")+(can?"":" disabled")+'> <b>Only DSPs with an agent assigned</b> <span class="muted">Issues on a DSP nobody has picked today (On today / Assign) are not reported. Unticked: every DSP is reported.</span></label>'+
     REPTYPES.map(([g,L])=>'<h3 class="nh">'+esc(g)+'</h3>'+L.map(row).join("")).join("")+who+'<p class="muted" id="rt-msg"></p>');
   if(!can){const go=async()=>{const c=$("rt-code").value.trim(),m=$("rt-umsg");if(!c){m.textContent="Type the lead code.";return}
       m.textContent="Checking...";let ok=false;try{ok=window.FX_LEAD_UNLOCK?await window.FX_LEAD_UNLOCK(c):false}catch(e){ok=false}
@@ -755,9 +756,13 @@ function openRepTypes(){const can=(canPlan||RT_UNLOCK)&&writable;
       const d=$("dlg");if(d)d.addEventListener("close",()=>{RT_UNLOCK=false;try{window.FX_LEAD_RELOCK&&window.FX_LEAD_RELOCK()}catch(e){}},{once:true});
       openRepTypes()};
     $("rt-unlock").onclick=go;$("rt-code").addEventListener("keydown",e=>{if(e.key==="Enter")go()});return}
+  $("rt-only").onchange=async e=>{const v=e.target.checked;
+    try{const nx={on:Object.assign({},REPOFF&&REPOFF.on||{}),onlyAssigned:v,by:me||"",at:new Date().toISOString()};await db.doc("team/reports").set(nx);REPOFF=nx;
+      $("rt-msg").textContent=v?"Only DSPs with an agent assigned are reported now, for the team.":"Every DSP is reported again, for the team.";logAct("Report: only assigned DSPs "+(v?"on":"off"));renderSoon()}
+    catch(err){e.target.checked=!v;$("rt-msg").textContent="Could not save ("+(err&&err.code||err)+")."}};
   document.querySelectorAll("[data-rt]").forEach(cb=>cb.onchange=async()=>{const id=cb.dataset.rt,on=cb.checked,m=Object.assign({},REPOFF&&REPOFF.on||{});m[id]=on;
     const lab=(REPTYPES.flatMap(g=>g[1]).find(x=>x[0]===id)||[id,id])[1];
-    try{await db.doc("team/reports").set({on:m,by:me||"",at:new Date().toISOString()});REPOFF={on:m,by:me||"",at:new Date().toISOString()};
+    try{const nx={on:m,onlyAssigned:!!(REPOFF&&REPOFF.onlyAssigned),by:me||"",at:new Date().toISOString()};await db.doc("team/reports").set(nx);REPOFF=nx;
       $("rt-msg").textContent=lab+(on?" turned on":" turned off")+" for the team.";logAct("Report type "+(on?"on":"off")+": "+lab);renderSoon()}
     catch(e){cb.checked=!on;$("rt-msg").textContent="Could not save ("+(e&&e.code||e)+")."}})}
 $("b-team").onclick=()=>{document.querySelector("details.more").open=false;
@@ -1862,7 +1867,8 @@ const repKey=s=>String(s).replace(/[.#$\[\]\/\s]+/g,"_").slice(0,150);
 const isPeak=day=>{const md=+String(day).slice(5,7)*100+ +String(day).slice(8,10);return md>=1111||md<=102};
 function incidents(){const out=[];if(!plan||!isToday())return out;const now=ptNow().min,day=$("day").value,peak=isPeak(day);
   const dspOk=t=>now>=570||t<=540; /* no DSP messages before 9:30 AM unless the DSP has 8 or 9 AM routes */
-  const add=o=>{if(!repOn(repType(o.key)))return;o.key=repKey(o.key);if(o.chat!=="internal"&&!dspOk(o.t))return;out.push(o)};
+  const onlyA=!!(REPOFF&&REPOFF.onlyAssigned),fullOf={};if(onlyA)allDsps().forEach(([d])=>fullOf[sn(d)]=d);
+  const add=o=>{if(!repOn(repType(o.key)))return;if(onlyA&&o.dsp&&fullOf[o.dsp]&&!(cover[fullOf[o.dsp]]||[]).length)return;o.key=repKey(o.key);if(o.chat!=="internal"&&!dspOk(o.t))return;out.push(o)};
   const W={};waves().forEach(([,list])=>list.forEach(r=>vansOf(r).forEach((v,i)=>{const w=vanT(r,v),k=w+"|"+r.dsp;(W[k]=W[k]||{t:w,dsp:r.dsp,items:[]}).items.push({r,v,i})})));
   Object.keys(W).sort((a,b)=>parseInt(a)-parseInt(b)||a.localeCompare(b)).forEach(k=>{const g=W[k],t=g.t,d=sn(g.dsp),wn=hm(t),it=g.items,ln=x=>x.r.store+" - "+(x.v.d||"driver?")+(x.r.x?" (extra trip)":"");
     const byStore=xs=>{const m={};xs.forEach(x=>{const s=x.r.store+" - "+x.r.city;m[s]=(m[s]||0)+1});return Object.keys(m).sort((a,b)=>parseInt(a)-parseInt(b)).map(s=>[s,m[s]])};
@@ -1932,7 +1938,7 @@ function repOpen(){setTimeout(()=>{if(DLGRE===null&&$("dlg").open&&$("dlg-t").te
   const card=(x,k)=>'<div class="repi'+(REPD[x.key]?' done':'')+'"><h3><span class="rchat '+x.chat+'">'+REPCHAT[x.chat]+'</span> '+esc(x.title)+'</h3><p class="muted">'+esc(x.why)+(REPD[x.key]?' <b>Reported by '+esc(REPD[x.key].by||"someone")+' at '+esc(clockOf(REPD[x.key].at))+' PT.</b>':'')+'</p>'+
     '<textarea id="rpm'+k+'" rows="'+Math.min(10,Math.max(3,x.msg.split("\n").length+1))+'">'+esc(x.msg)+'</textarea>'+(x.mp?'<div class="repmap" id="rmap'+k+'"><button class="btn" data-rmap="'+k+'">Show map</button></div>':'')+'<div class="srow"><button class="btn" data-rcp="'+k+'">Copy</button> <button class="btn wa" data-wa="rpm'+k+'">WhatsApp</button> '+(REPD[x.key]?'<button class="btn" data-rundo="'+k+'">Not reported</button>':'<button class="btn pri" data-rdone2="'+k+'">Reported ✓</button>')+(x.id?' <button class="btn" data-go="'+esc(x.id)+'|'+x.i+'">Go to van</button>':(waves().some(w=>w[0]===x.t)?' <button class="btn" data-np="'+x.t+'">Posts</button>':''))+'</div></div>';
   const grp=(lab,xs)=>xs.length?'<h3 class="nh">'+lab+' ('+xs.length+')</h3>'+xs.map(x=>card(x,REPCUR.indexOf(x))).join(""):"";
-  showDlg("Report now",'<p class="muted">'+(mine.length?"Your DSPs: "+esc(mine.map(sn).join(", ")):"All DSPs")+' · '+esc(hm(ptNow().min))+' PT. What the team rules say must be posted now, with the message ready. Press <b>WhatsApp</b> to share it (that marks it reported for the team), or post it another way and press <b>Reported</b>. <button class="btn" id="rep-al">Alerts: '+(REPON?"on":"off")+'</button> <button class="btn" id="rep-types">Report types'+(repOffCount()?" ("+repOffCount()+" off)":"")+'</button></p>'+
+  showDlg("Report now",'<p class="muted">'+(mine.length?"Your DSPs: "+esc(mine.map(sn).join(", ")):"All DSPs")+' · '+esc(hm(ptNow().min))+' PT. What the team rules say must be posted now, with the message ready. Press <b>WhatsApp</b> to share it (that marks it reported for the team), or post it another way and press <b>Reported</b>. <button class="btn" id="rep-al">Alerts: '+(REPON?"on":"off")+'</button> <button class="btn" id="rep-types">Report types'+(repOffCount()?" ("+repOffCount()+" off)":"")+(REPOFF&&REPOFF.onlyAssigned?", assigned DSPs only":"")+'</button></p>'+
     (open.length?grp("To post, DSP chats",open.filter(x=>x.chat==="dsp"))+grp("To post, DSP and internal chats",open.filter(x=>x.chat==="both"))+grp("To post, internal chat",open.filter(x=>x.chat==="internal")):'<p class="nok">Nothing to report right now ✓</p>')+
     (done.length?'<details class="repdone"><summary>Already reported ('+done.length+')</summary>'+done.map(x=>card(x,REPCUR.indexOf(x))).join("")+'</details>':""));
   $("rep-types").onclick=()=>openRepTypes();
@@ -2035,7 +2041,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1214.0700",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1214.0730",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
