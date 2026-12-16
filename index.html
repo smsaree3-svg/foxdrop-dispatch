@@ -53,7 +53,7 @@ const dec=s=>String(s).replace(/%([0-9A-F]{2})/g,(m,h)=>String.fromCharCode(pars
 const P=path=>String(path).split("/").filter(Boolean).map(enc).join("/");
 const clean=v=>JSON.parse(JSON.stringify(v===undefined?null:v));
 const flat=(o,pre,out)=>{Object.keys(o).forEach(k=>{const v=o[k],p=(pre?pre+"/":"")+enc(k);if(v&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length)flat(v,p,out);else out[p]=v===undefined?null:clean(v)});return out};
-const fail=e=>{const c=String(e&&(e.code||e.message)||e);return Object.assign(new Error(c),{code:/permission/i.test(c)?"invalid_argument":/disconnect|network|unavailable/i.test(c)?"unavailable":"invalid_argument"})};
+const fail=e=>{const c=String(e&&(e.code||e.message)||e),m=String(e&&e.message||c);return Object.assign(new Error(m),{code:/permission/i.test(c)?"permission_denied":/disconnect|network|unavailable/i.test(c)?"unavailable":"invalid_argument"})};
 let fdb=null;
 const docSnap=(id,v)=>({id:dec(id),exists:v!=null,data:()=>v==null?undefined:v,metadata:{fromCache:false,hasPendingWrites:false}});
 const colSnap=s=>{const docs=[];s.forEach(c=>{docs.push(docSnap(c.key,c.val()))});return{docs,size:docs.length,empty:!docs.length,metadata:{fromCache:false,hasPendingWrites:false},docChanges:()=>[]}};
@@ -108,6 +108,8 @@ $g("s-go").onclick=async()=>{const c=$g("s-code").value.trim(),a=$g("s-acode").v
 window.FX_CHANGE_CODES=async(oldA,c,a)=>{await set(ref(fdb,"config/secret"),{code:c,admin:a,confirm:oldA,at:new Date().toISOString()});LS.set("fx-code",c);LS.set("fx-acode",a);await open(c,a);return isLead};
 /* lead code typed inside the board (e.g. Report types): lead rights for a moment, then back to agent */
 window.FX_LEAD_UNLOCK=async a=>{const code=LS.get("fx-code");if(!code||!a)return false;const ok=await join(code,a);if(ok)isLead=true;return ok};
+/* a refused save: sign this computer back in with the codes it has (16 Dec). false = those codes are no longer right */
+window.FX_REJOIN=async()=>{const code=LS.get("fx-code");if(!code||!uid)return false;return await open(code,LS.get("fx-acode"))};
 window.FX_LEAD_RELOCK=async()=>{const code=LS.get("fx-code");if(code&&!LS.get("fx-acode")&&await join(code,""))isLead=false};
 start();
 </script>
@@ -850,7 +852,7 @@ async function save(r,v,src,base){if(!db){signinNag();render();return}const id=s
   if(P.busy)return;P.busy=true;
   while(Object.keys(P.send).length){P.fly=P.send;P.send={};
     try{await writeSlot(P.r,P.fly,P.src,P.n)}catch(e){P.send=mergeD(P.fly,P.send);P.fly=null;P.busy=false;
-      if(e&&e.code==="invalid_argument"){writable=false;note("You can view this board but not change it. Your team code may have changed. Reload the page and enter the new one.")}else if(e&&e.code==="quota_exceeded")note("The board's storage is full, so new changes are not saving. Ask Amit to open the board once (old days are cleared automatically when he does).");else note("A change did not save ("+(e&&e.code||"error")+"). It will retry with your next change.");return}
+      if(e&&(e.code==="permission_denied"||e.code==="invalid_argument")){saveFail(e,id,P)}else if(e&&e.code==="quota_exceeded")note("The board's storage is full, so new changes are not saving. Ask Amit to open the board once (old days are cleared automatically when he does).");else note("A change did not save ("+(e&&e.code||"error")+"). It will retry with your next change.");return}
     P.fly=null}
   delete pending[id];if(!typing[id]&&serverSlots[id])slots[id]=Object.assign({},serverSlots[id])}
 let menuFor=null;
@@ -1626,7 +1628,22 @@ function everyTxt(m){return m<1?Math.round(m*60)+" sec":m+" min"}
 function drawAutoSt(){const s=$("nf-autost");if(s)s.textContent=autoStatus();drawFetchLabel()}
 function setAuto(min){try{min?localStorage.setItem("fx-auto",String(min)):localStorage.removeItem("fx-auto")}catch(e){}
   autoLast=null;autoOther=null;window.postMessage({fxFetch:"auto",on:!!min,minutes:min||1,readers:readersN()},location.origin);drawAutoSt()}
+/* 16 Dec: one failed save used to switch the whole board to "view only" for the rest of the session, and auto-fetch then skipped
+   every read without a word (Nash read stuck at 9:14 AM for 40+ min). Now: a refused save first signs this computer back in to the
+   team; a save the database rejects for its content is dropped for that van only; the reason shows in Auto-fetch's status. */
+let saveBlock=null,rejoinAt=0;const badSlot={};
+async function rejoin(){if(!window.FX_REJOIN||Date.now()-rejoinAt<30000)return null;rejoinAt=Date.now();try{return await window.FX_REJOIN()}catch(e){return false}}
+async function saveFail(e,id,P){const msg=String(e&&e.message||e&&e.code||"error").slice(0,160);
+  try{logRead({ok:0,m:("save failed: "+msg).slice(0,140)})}catch(x){}
+  if(e.code==="permission_denied"){const ok=await rejoin();if(ok){saveBlock=null;note("The board signed back in to the team and is saving again.");setTimeout(()=>{const q=pending[id];if(q&&!q.busy&&Object.keys(q.send).length)save(q.r,vansOf(q.r),q.src)},1500);return}
+    if(ok===false){saveBlock={at:Date.now(),msg:"the team code was changed. Reload the board and type the new team code"};note("Changes are not saving: the team code was changed. Reload the board (F5) and type the new team code.")}
+    return}
+  badSlot[id]=(badSlot[id]||0)+1;if(badSlot[id]>=3){P.send={};badSlot[id]=0} /* the same content refused 3 times: drop it, so it cannot block the next changes */
+  note("A change did not save ("+msg+"). The board keeps working; it will retry with the next change.")}
+window.__fxDbg={save:(r,v,src)=>save(r,v,src),state:()=>({writable,saveBlock:saveBlock&&saveBlock.msg}),tick:()=>autoTick(),status:()=>autoStatus(),rejoinNow:()=>{rejoinAt=0}}; /* for the board's own tests */
 async function autoTick(){const m=autoMin();
+  if(m&&saveBlock&&Date.now()-saveBlock.at<10*60000){autoLast={at:Date.now(),pt:ptNow().min,ok:false,msg:saveBlock.msg};drawAutoSt();rejoin().then(ok=>{if(ok)saveBlock=null}).catch(()=>{});return false}
+  if(m&&db&&!writable){autoLast={at:Date.now(),pt:ptNow().min,ok:false,msg:"this board is view only, so it cannot save what it reads. Reload the page (F5)"};drawAutoSt();return false}
   if(!m||!extVer()||verLess(extVer(),"1.1.0")||!db||!writable||!plan||!isToday())return false;
   /* overnight there is nothing to read: no reads from 11 PM to 5 AM Pacific (saves Nash refreshes and database writes all night) */
   {const t=ptNow().min;if((t>=1380||t<300)&&!window.__fxNoPause){autoLast={at:Date.now(),pt:t,ok:true,msg:"paused overnight (11 PM to 5 AM PT)"};drawAutoSt();return false}}
@@ -2057,7 +2074,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1216.1300",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1216.1400",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
