@@ -629,12 +629,12 @@ const openEdit={},openLane={};
    LOCM[job] = [job, GPS minute, mi to next stop x10, next stop #, mi off the route x10, mi from store x10, min parked, mi farther from every stop left since the GPS before x10, stops left, read minute, mi to the nearest stop left x10] */
 var LOCM={};
 function locOf(v){if(!v||!v.j||!isToday())return null;const a=LOCM[v.j];if(!Array.isArray(a)||a[9]==null)return null;const now=ptNow().min,age=(now-a[9]+1440)%1440;if(age>35)return null;
-  const t=x=>x==null?null:x/10;return{g:a[1],age:a[1]==null?null:(a[9]-a[1]+1440)%1440,dn:t(a[2]),nx:a[3],cor:t(a[4]),ds:t(a[5]),pk:a[6],aw:t(a[7]),left:a[8],dm:t(a[10]),el:typeof a[11]==="number"?a[11]:null,we:typeof a[12]==="number"?a[12]:null,ldm:typeof a[13]==="number"?a[13]:null,lds:typeof a[14]==="number"?a[14]:null,dc:typeof a[15]==="number"?a[15]:null,rd:a[9]}} /* age: how old the GPS was when the route page was read */
+  const t=x=>x==null?null:x/10;return{g:a[1],age:a[1]==null?null:(a[9]-a[1]+1440)%1440,dn:t(a[2]),nx:a[3],cor:t(a[4]),ds:t(a[5]),pk:a[6],aw:t(a[7]),left:a[8],dm:t(a[10]),el:typeof a[11]==="number"?a[11]:null,we:typeof a[12]==="number"?a[12]:null,ldm:typeof a[13]==="number"?a[13]:null,lds:typeof a[14]==="number"?a[14]:null,dc:typeof a[15]==="number"?a[15]:null,rd:a[9],ra:age}} /* age: how old the GPS was when the route page was read */
 const mi=x=>x==null?"?":(x<10?x.toFixed(1):Math.round(x))+" mi";
 /* what the location shows that the DSP should be asked about, worst first */
 /* minutes the route is projected to finish after its delivery window, from Nash's own live ETA (12 Dec) */
 function lateBy(v){const L=locOf(v);if(!L||L.el==null||L.we==null||v.s!==5||(L.left!=null&&L.left<1))return null;let d=L.el-L.we;if(d<-720)d+=1440;if(d>720)d-=1440;return d}
-function locFlags(r,v){const L=locOf(v);if(!L||v.s!==5||(L.left!=null&&L.left<1))return[];const out=[],at=L.g!=null?hm(L.g)+" PT":"",nx=L.nx!=null?"Stop "+L.nx:"the next stop";
+function locFlags(r,v){const L=locOf(v);if(!L||v.s!==5||L.ra>15||(L.left!=null&&L.left<1))return[];const out=[],at=L.g!=null?hm(L.g)+" PT":"",nx=L.nx!=null?"Stop "+L.nx:"the next stop";
   {const lb=lateBy(v);if(lb!=null&&lb>=10)out.push({k:"late",b:Math.floor(lb/30)+"-"+Math.floor((L.g!=null?L.g:ptNow().min)/60),t:"projected to finish "+lb+" min late (ETA "+hm(L.el)+", window ends "+hm(L.we)+")",m:"per Nash's live ETA the last delivery is projected at "+hm(L.el)+" PT, "+lb+" min after the delivery window ends at "+hm(L.we)+" PT, with "+(L.left!=null?L.left+" stops":"stops")+" left. Please share the plan to finish on time (rescue or help)."})}
   if(codeOf(r.dsp)==="LMS")return out;
   const done=(()=>{const m=/^(\d+)\s*\/\s*(\d+)/.exec(v.p||"");return m&&L.left!=null?Math.min(+m[1],+m[2]-L.left):0})(); /* deliveries made by the time of the location read (Nash's count, cancelled stops not counted) */
@@ -698,10 +698,12 @@ async function repMap(k){const x=REPCUR[k],box=$("rmap"+k);if(!x||!box)return;co
   box.innerHTML='<img src="'+u+'" alt="Map of the driver\'s location and the stops" style="width:100%;max-width:560px;border-radius:8px;border:1px solid var(--line);display:block;margin:6px 0"><button class="btn" data-rmcp="'+k+'">Copy map</button> <a class="btn" download="driver-location-'+esc(String(r.store))+'.png" href="'+u+'">Save picture</a> <span class="muted">The message is written under the map: WhatsApp sends both with one paste.</span>'}
 /* the last delivery: when the stop was FINISHED, from Nash's own stop history on the route page (Fetch 2.2.1). The details panel only
    shows when the driver ARRIVED, which made a 26-minute stop look like a 26-minute longer gap (5425 guanbin li, 13 Dec). */
-function lastDel(v){const L=locOf(v),j=L&&L.ldm!=null?{t:L.ldm,n:L.lds!=null?String(L.lds):""}:null,p=v.la!=null?{t:v.la,n:v.ls||""}:null;if(!j)return p;if(!p)return j;return j.t>=p.t?j:p}
+function lastDel(v){const L=locOf(v),dep=v.de!=null?+v.de:-1;let j=L&&L.ldm!=null?{t:L.ldm,n:L.lds!=null?String(L.lds):""}:null,p=v.la!=null?{t:v.la,n:v.ls||""}:null;if(j&&j.t<dep)j=null;if(p&&p.t<dep)p=null; /* nothing from before the driver left the store counts as a delivery (16 Dec: a failed stop at the store was taken as the last delivery) */if(!j)return p;if(!p)return j;return j.t>=p.t?j:p}
 function idleOf(v){if(!isToday()||v.s!==5)return null;const D=lastDel(v);if(!D)return null;const L=locOf(v),m=/^(\d+)\s*\//.exec(v.p||""),cur=m?+m[1]:null;
   const known=Math.max(v.dd!=null?+v.dd:-1,L&&L.dc!=null?L.dc:-1);
   if(cur!=null&&known>=0&&cur>known)return null; /* a delivery was made after the last read: the gap has ended, wait for the next read */
+  if(cur===0)return null; /* no delivery yet: the "departed, 0 deliveries" report covers it */
+  const now0=ptNow().min,fresh=[v.da,L?L.rd:null].filter(x=>x!=null).some(x=>(now0-x+1440)%1440<=12);if(!fresh)return null; /* only from a read of the last 12 minutes: old data said "no delivery for 60 min" when the driver had delivered (16 Dec, 3351 Gonzalez Jose) */
   const still=cur!=null&&known>=0&&cur===known,reads=[v.da,L?L.rd:null].filter(x=>x!=null),ref=still||!reads.length?ptNow().min:Math.max(...reads),g=ref-D.t;return g>=0?g:null}
 function zeroOf(r,v){if(!isToday()||v.s!==5)return false;const m=/^0\s*\//.exec(v.p||"");return !!m&&(v.da!=null?v.da:ptNow().min)-vanT(r,v)>=90}
 function vinfo(v,r){const bits=[];let remDue=false;if(v.rm){remDue=Date.parse(v.rm)<=Date.now();bits.push((remDue?"Reminder due: ":"Reminder "+clockOf(v.rm)+": ")+(v.rn||"follow up")+(v.rw&&v.rw!==me?" ("+v.rw+")":""))}const k=r?riskOf(r,v):null;if(k)bits.push("HIGH RISK: "+k.why+(k.pace?", pace "+k.pace:""));if(r&&zeroOf(r,v))bits.push("0 delivered");if(v.bp&&v.bp!==v.b)bits.push("BAY CHANGED: #"+v.bp+" to #"+v.b+(v.bt!=null?" at "+hm(v.bt):""));if(r&&lateOf(r,v))bits.push("CREATED LATE: "+lateSteps(v));{const ll=locLine(v);if(ll)bits.push(ll);const L0=locOf(v);if(L0&&L0.el!=null&&v.s===5){const lb=lateBy(v);bits.push("Nash ETA last stop "+hm(L0.el)+(L0.we!=null?" (window ends "+hm(L0.we)+(lb!=null&&lb>0?", "+lb+" min late":"")+")":""))}if(r)locFlags(r,v).forEach(f=>bits.push("LOCATION: "+f.t.toUpperCase()))}if(lowStops(v))bits.push("ONLY "+v.ts+" STOP"+(v.ts>1?"S":"")+" (low stop route)");if(v.rt)bits.push(v.rt+" returned");{const bs=badStops(v);if(bs.length)bits.push("REASON NOT ACCEPTED: "+bs.map(x=>"#"+x.n+" "+x.t).join(", "))}if(v.fa)bits.push(v.fa+" failed");const D=lastDel(v)||{};if(D.t!=null)bits.push("last stop "+(D.n?"#"+D.n+" ":"")+"at "+hm(D.t));const idle=idleOf(v);if(idle!=null&&idle>=30)bits.push("no movement "+idle+" min");
@@ -1550,7 +1552,7 @@ async function applySheet(sp,day,std){const doc={title:sp.title,file:sp.file,she
 /* ---------- Fetch from Nash (site version, Foxdrop Fetch extension) ----------
    The extension reads the route rows on the agent's own open Nash screen, the same way the Board Sync bookmark does.
    No API and nothing runs by itself: only when someone presses Fetch from Nash. */
-const FX_EXT_VER="2.2.1";
+const FX_EXT_VER="2.2.2";
 function extVer(){return document.documentElement.getAttribute("data-fx-fetch")||""}
 function verLess(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)<(y[i]||0)}return false}
 const IS_EDGE=/Edg\//.test(navigator.userAgent),EXT_PAGE=IS_EDGE?"edge://extensions":"chrome://extensions",BROWSER=IS_EDGE?"Edge":"Chrome";
@@ -1764,7 +1766,7 @@ function copyList(t,d,btn,sel,opt){const qq=$("q").value.trim(),allW=waves(qq?ma
   $("dlg-b").querySelectorAll("[data-cpt]").forEach(b=>b.onclick=()=>{const v=b.dataset.cpt;let ns;if(v==="all")ns=sel.length===allW.length?[t]:allW.map(w=>w[0]);else{const n=+v;ns=sel.includes(n)?sel.filter(x=>x!==n):sel.concat(n);if(!ns.length)ns=[n]}copyList(t,d,btn,ns,picked)});
   $("cpl-copy").onclick=e=>copyText(pre.value,e.currentTarget).then(()=>{const s=$("cpl-st");if(s)s.textContent="Copied. Paste it with Ctrl+V."})}
 async function copyText(t,btn){try{await navigator.clipboard.writeText(t);if(btn){const o=btn.textContent;btn.textContent="Copied";setTimeout(()=>btn.textContent=o,1500)}}catch(e){showDlg("Copy this",'<pre class="copy">'+esc(t)+'</pre><p class="muted">Select it and press Ctrl+C.</p>')}}
-function noMoveMsg(r,v,idle){const m=noMoveMsg0(r,v,idle),L=locOf(v);if(!L||L.g==null)return m;const ln="Driver's last GPS: "+hm(L.g)+" PT"+(L.dn!=null&&L.nx!=null?", "+mi(L.dn)+" from Stop "+L.nx:"")+".";return /\nThank you$/.test(m)?m.replace(/\nThank you$/,"\n"+ln+"\nThank you"):m+"\n"+ln}
+function noMoveMsg(r,v,idle){const m=noMoveMsg0(r,v,idle),L=locOf(v);if(!L||L.g==null||L.ra>12)return m;const ln="Driver's last GPS: "+hm(L.g)+" PT"+(L.dn!=null&&L.nx!=null?", "+mi(L.dn)+" from Stop "+L.nx:"")+".";return /\nThank you$/.test(m)?m.replace(/\nThank you$/,"\n"+ln+"\nThank you"):m+"\n"+ln}
 function noMoveMsg0(r,v,idle){const D=lastDel(v)||{};if(idle!=null&&idle>=40)return "Hello team,\n"+sn(r.dsp)+" - "+r.store+" - "+(v.d||"driver?")+" |\nFollowing up: still no delivery for "+idle+" min"+(D.t!=null?" since the last one at "+(D.n?"Stop "+D.n+" ":"")+hm(D.t)+" PT":"")+(v.p?" ("+v.p+")":"")+". Please share an update on the driver, or let us know if assistance is needed.\nThank you";
   return "Hello team,\n"+sn(r.dsp)+" - "+r.store+" - "+(v.d||"driver?")+" |\nFlagging as there's no movement for more than "+(idle!=null&&idle>=30?idle+" min":"30 min")+" now"+(D.t!=null?", since the last delivery at "+(D.n?"Stop "+D.n+" ":"")+hm(D.t)+" PT":"")+", please let us know if assistance is needed.\nThank you"}
 /* Everything that is late or due soon on the DSPs this agent has picked, using the same clock rules as the lane checklist. */
@@ -2046,7 +2048,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1214.0800",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1216.0100",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
