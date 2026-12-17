@@ -1889,7 +1889,8 @@ let REPD={},REPSEEN=null,REPON=store("fx-repalert")!==false;
 const REPTYPES=[["Trip creation",[["mtc","Trips not created at T-5","Missing trips posted at T-5, with earlier times still open"],["late","Late created trips","Created late, with check-in, dispensed and departed times"],["rls","Not created after 4 hours, release","Trips still not created at T+4h"],["wmtrel","WMT release notice","At T+4h15m, tag WMT with each released route"],["xtra","Extra trips created","Trips Walmart created that are not on the dispense sheet"],["low","Low stop routes (internal)","Routes created with 2 to 10 stops"],["lowd","Low stop routes (DSP)","Low stop routes posted on the DSP chat"]]],
   ["Drivers and dispense",[["asg","Created with no driver","Unassigned drivers at T+2"],["chk","Assigned, not checked in","Drivers not checked in on time"],["pd","Pending dispense at T+15",""],["esc","Not dispensed at T+30, escalate to WMT",""],["disp","Dispensing too long",""],["scn","All scanned, still dispensing",""],["bay","Bay changed",""],["dup","Driver on two routes",""]]],
   ["On the road",[["nm","Gap between deliveries","At 30 min, then every 10 min"],["zero","Departed, 0 deliveries",""],["fail10","10 or more failed packages",""],["rsn","Reason code not accepted",""],["loc:off","Off the route (driver GPS)",""],["loc:away","Driving away from the stops",""],["loc:pk","Parked away from a stop",""],["loc:st","Back at the store with stops left",""],["loc:nl","GPS not updating",""],["loc:late","Projected to finish late (Nash live ETA)","Off by default: the team asked for it to stop (14 Dec)"]]],
-  ["Summaries",[["risk","High risk routes",""]]]];
+  ["Summaries",[["risk","High risk routes",""],["eodrisk","8:55 PM high risk routes, all DSPs","Every day at 8:55 PM PT, one list for all DSPs"],["eodret","8:55 PM returns of the day, all DSPs","Every day at 8:55 PM PT, every return with its reason, and the count per DSP"]]]];
+const EOD_AT=20*60+55;
 const REPDEF_OFF={"loc:late":1};let REPOFF=null;
 function repType(k){const p=String(k).split("|");return p[0]==="loc"?"loc:"+p[1]:p[0]}
 function repOn(id){const m=REPOFF&&REPOFF.on||{};return Object.prototype.hasOwnProperty.call(m,id)?!!m[id]:!REPDEF_OFF[id]}
@@ -1961,6 +1962,13 @@ function incidents(){const out=[];if(!plan||!isToday())return out;const now=ptNo
       const why=g.L.some(x=>(x.r.x||"").indexOf("nash-")===0)?"Nash has "+(tot>1?"these trips":"this trip")+" but the dispense sheet does not (or has fewer vans). Post any extra trip as soon as it is created.":"Added on the board as an extra trip. Post any extra trip as soon as it is created.";
       add({key:"xtra|"+g.t+"|"+g.dsp+"|"+sig,chat:"internal",t:g.t,due:now,dsp:d,title:d+" "+wn+": "+tot+" extra trip"+(tot>1?"s":"")+" created",why,
         msg:"*Extra Trip Created - "+wn+" Dispense*\n\n*"+g.dsp+" - "+tot+" trip"+(tot>1?"s":"")+"*\n"+g.L.sort((a,b)=>+a.r.store-+b.r.store).map(x=>"Store "+x.r.store+(x.r.city?" - "+x.r.city:"")+" "+x.n+" extra trip"+(x.n>1?"s":"")+" created").join("\n")})})}
+  /* end of day (Amit, 17 Dec): every day at 8:55 PM PT, two posts for ALL DSPs in the group, for the agents to copy:
+     the high risk routes and the returns of the day. One of each per day; the text is as of when it is sent. */
+  if(now>=EOD_AT&&now<1380){const ws=waves(()=>true),keep=mine,dt=new Date(day+"T12:00:00").toLocaleDateString("en-US",{weekday:"short",month:"numeric",day:"numeric"});mine=[];
+    try{add({key:"eodrisk|"+day,chat:"internal",t:0,due:EOD_AT,dsp:"",title:hm(EOD_AT)+" PT: High risk routes, all DSPs",why:"Sent every day at "+hm(EOD_AT)+" PT for all DSPs, for the agents to copy.",
+        msg:"*High Risk Routes - All DSPs - "+dt+" (as of "+hm(now)+" PT)*\n\n"+riskBlock(ws)});
+      add({key:"eodret|"+day,chat:"internal",t:0,due:EOD_AT,dsp:"",title:hm(EOD_AT)+" PT: Returns of the day, all DSPs",why:"Sent every day at "+hm(EOD_AT)+" PT for all DSPs, for the agents to copy.",
+        msg:"*Returns of the Day - All DSPs - "+dt+"*\n\n*Returns breakdown (All returns up until "+hm(now)+" PST)*\n\n"+retLines(ws)+"\n\n"+retTally(ws)})}finally{mine=keep}}
   /* high risk: one post per DSP with the full current list; a new van on the list makes a new post */
   Object.keys(RK).sort().forEach(d=>{const L=RK[d],sig=L.map(x=>x.id).sort().join(",");let hsh=0;for(let j=0;j<sig.length;j++)hsh=(hsh*31+sig.charCodeAt(j))|0;
     add({key:"risk|"+d+"|"+L.length+"|"+(hsh>>>0).toString(36),chat:"internal",t:0,due:now,dsp:d,title:d+": "+L.length+" high risk route"+(L.length>1?"s":""),why:"High risk routes are flagged for completion risk, as one full list.",msg:"*Flagging for completion risk - "+d+":*\n\n"+L.map(x=>x.line).join("\n")})});
@@ -2074,7 +2082,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1216.1400",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1217.0100",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
