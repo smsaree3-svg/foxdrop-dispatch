@@ -1529,7 +1529,10 @@ function planFromRows(rows,day){let pt=null,head=null,title="";const out=[];
   for(const raw of rows){const cells=Array.from(raw||[],c=>String(c==null?"":c).trim());const line=cells.join(" ").trim();if(!line)continue;
     const lc=cells.map(c=>c.toLowerCase());if(lc.some(c=>STO.test(c))&&lc.some(c=>VAN.test(c))){head=lc;continue}
     if(!title&&!head&&/dispense/i.test(line))title=line.replace(/\s+/g," ").slice(0,120);
-    const sec=/(\d{1,2}:\d{2}\s*(?:AM|PM))\s*PT\b/i.exec(line);if(sec&&!cells.some(c=>/^\d{3,5}(\.0)?$/.test(c))){pt=toMin(sec[1]);continue}
+    const sec=/(\d{1,2}:\d{2}\s*(?:AM|PM))\s*PT\b/i.exec(line);
+    /* a section header ("12:00 PM PT DISPENSE ... Vans: 143"): its van total can have 3 digits like a store number, so look at the Store # column itself (20 Dec: the 12 PM header was missed and all its routes were read as 11 AM) */
+    const sCol=head?head.findIndex(c=>STO.test(c)):-1,storeHere=sCol>=0?/^\d{3,5}(\.0)?$/.test(cells[sCol]||""):cells.some(c=>/^\d{3,5}(\.0)?$/.test(c));
+    if(sec&&(/\bPT\s+DISPENSE\b/i.test(line)||!storeHere)){pt=toMin(sec[1]);continue}
     if(!head)continue;const at=re=>head.findIndex(c=>re.test(c)),g=re=>{const i=at(re);return i<0?"":(cells[i]||"")};
     const st=g(STO).replace(/\.0$/,"");if(!/^\d{3,5}$/.test(st))continue;const vans=parseInt(g(VAN),10);if(!(vans>0))continue;
     const state=g(/^state$/).toUpperCase().slice(0,2),ltxt=g(/local/);let t=pt;
@@ -1544,6 +1547,7 @@ async function parseSheet(f){if(/\.xls$/i.test(f.name))throw new Error("old .xls
   const book=await readBook(f),day=$("day").value;let best=null;
   book.forEach(s=>{const r=planFromRows(s.rows,day);r.sheet=s.name;r.vans=r.rows.reduce((n,a)=>n+a[7],0);if(!best||r.rows.length>best.rows.length||(r.rows.length===best.rows.length&&r.vans>best.vans))best=r});
   if(!best||best.rows.length<20)throw new Error("only "+(best?best.rows.length:0)+" store rows were found in any tab. The sheet needs a header row with a Store # column and a Vans (or Van Count) column");
+  {const known={};(plan?plan.rows:[]).forEach(r=>{const c=codeOf(r[2]);if(c&&!known[c])known[c]=r[2]});best.rows.forEach(x=>{const c=codeOf(x[2]);if(c&&known[c]&&known[c]!==x[2])x[2]=known[c]})}
   const rows=[],seenR={},towns={};best.rows.forEach(x=>{const k=String(x[0])+"|"+(+x[4])+"|"+x[2];if(seenR[k]){seenR[k][7]=(+seenR[k][7])+(+x[7]);return}const y=x.slice();seenR[k]=y;rows.push(y)});rows.forEach(r=>{if(r[1])(towns[r[0]]=towns[r[0]]||new Set()).add(String(r[1]).trim().toLowerCase())});
   return{file:f.name,sheet:best.sheet,title:(best.title||"").replace(/\s*·?\s*Total vans:.*$/i,"").trim()||f.name,rows,vans:best.vans,noDsp:rows.filter(r=>r[2]==="No DSP on sheet").length,
     clash:Object.keys(towns).filter(s=>towns[s].size>1).map(s=>s+" is listed under "+[...towns[s]].join(" and "))}}
@@ -2091,7 +2095,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1217.0500",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1220.0900",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
