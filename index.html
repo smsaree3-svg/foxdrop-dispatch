@@ -791,7 +791,7 @@ function drawWho(){const el=$("who");if(!el)return;if(!plan){el.textContent="";r
   const by={};Object.keys(cover).forEach(d=>cover[d].forEach(a=>(by[a]=by[a]||[]).push(sn(d))));
   const free=allDsps().map(x=>x[0]).filter(d=>!(cover[d]||[]).length).map(sn);
   const ppl=Object.keys(by).sort((a,b)=>team.indexOf(a)-team.indexOf(b));
-  setHTML(el,(ppl.length?"On today: "+ppl.map(a=>"<b>"+esc(a===me?a+" (you)":a)+"</b> "+esc(by[a].join(", "))).join(" · "):"Nobody has picked DSPs yet today.")+(free.length?' · <span class="gap">Nobody has: '+esc(free.join(", "))+'</span> <button class="sbtn" id="who-assign">Assign</button>':' · Every DSP is covered.'))}
+  setHTML(el,(ppl.length?"On today: "+ppl.map(a=>"<b>"+esc(a===me?a+" (you)":a)+"</b> "+esc(by[a].join(", "))).join(" · "):"Nobody has picked DSPs yet today.")+(free.length?' · <span class="gap">Nobody has: '+esc(free.join(", "))+'</span>':' · Every DSP is covered.')+' <button class="sbtn" id="who-assign">Assign DSPs to agents</button>')} /* 21 Dec: always shown; it was hidden whenever every DSP had someone, so a lead could not find where to give DSPs to agents */
 function byline(id){const s=slots[id];if(!s||!s.by||/^[a-z0-9_-]{16,}$/i.test(s.by))return"";const t=s.at?new Date(s.at):null;let when="";try{when=t?t.toLocaleTimeString("en-US",{timeZone:"America/Los_Angeles",hour:"numeric",minute:"2-digit"}):""}catch(e){}
   return'<div class="byline">'+(s.src==="nash"?"Updated from Nash by ":"Last change by ")+esc(s.by)+(when?" · "+esc(when)+" PT":"")+'</div>'}
 
@@ -2101,13 +2101,13 @@ document.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey)return
 var pickOpen=false;
 function drawPickSoon(){setTimeout(()=>{try{drawPick()}catch(e){}},0)}
 function drawPick(){const fold=mine.length>0&&!pickOpen;$("dsps").hidden=fold;$("chiphead").hidden=fold;$("pick-done").hidden=!(pickOpen&&mine.length);const m=$("mydsp");m.hidden=!fold;
-  if(fold)setHTML(m,'My DSPs today: <b>'+esc(mine.map(sn).join(", "))+'</b> <button class="sbtn" id="pick-ch">Change</button>')}
+  if(fold)setHTML(m,'My DSPs today: <b>'+esc(mine.map(sn).join(", "))+'</b> <button class="sbtn" id="pick-ch">Change mine</button> <button class="sbtn" id="pick-asg">Assign to agents</button>')}
 $("mydsp").addEventListener("click",e=>{if(e.target.closest("#pick-ch")){pickOpen=true;drawPick()}});
 $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1221.0100",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1221.1000",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
@@ -2221,6 +2221,7 @@ function assignPost(){const has={};Object.keys(cover).forEach(d=>(cover[d]||[]).
   const dd=new Date($("day").value+"T12:00:00");return "*DSP assignments, "+dd.toLocaleDateString("en-US",{month:"short",day:"numeric"})+"*\n\n"+team.filter(a=>has[a]).map(a=>a+": "+has[a].map(sn).join(", ")).join("\n")+(free.length?"\n\nNot covered yet: "+free.map(sn).join(", "):"")}
 $("b-assign").onclick=openAssign;
 $("who").addEventListener("click",e=>{if(e.target.closest("#who-assign"))openAssign()});
+document.addEventListener("click",e=>{if(e.target.closest("#pick-asg"))openAssign()});
 $("dlg-b").addEventListener("click",e=>{const b=e.target.closest("[data-asg]");if(b){const k=b.dataset.asg,i=k.indexOf("|");toggleAssign(k.slice(0,i),k.slice(i+1),b);return}
   const c=e.target.closest("#asg-copy");if(c)copyText(assignPost(),c)});
 $("dlg").addEventListener("close",()=>{delete $("dlg").dataset.kind});
