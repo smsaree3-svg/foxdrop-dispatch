@@ -1578,7 +1578,7 @@ async function applySheet(sp,day,std){const doc={title:sp.title,file:sp.file,she
 /* ---------- Fetch from Nash (site version, Foxdrop Fetch extension) ----------
    The extension reads the route rows on the agent's own open Nash screen, the same way the Board Sync bookmark does.
    No API and nothing runs by itself: only when someone presses Fetch from Nash. */
-const FX_EXT_VER="2.2.5";
+const FX_EXT_VER="2.2.6";
 function extVer(){return document.documentElement.getAttribute("data-fx-fetch")||""}
 function verLess(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)<(y[i]||0)}return false}
 const IS_EDGE=/Edg\//.test(navigator.userAgent),EXT_PAGE=IS_EDGE?"edge://extensions":"chrome://extensions",BROWSER=IS_EDGE?"Edge":"Chrome";
@@ -1916,7 +1916,10 @@ function repMapsOn(){return !!(REPOFF&&REPOFF.maps===true)} /* map pictures for 
 function repOffCount(){let n=0;REPTYPES.forEach(([,L])=>L.forEach(([id])=>{if(!repOn(id))n++}));return n}
 const repKey=s=>String(s).replace(/[.#$\[\]\/\s]+/g,"_").slice(0,150);
 const isPeak=day=>{const md=+String(day).slice(5,7)*100+ +String(day).slice(8,10);return md>=1111||md<=102};
-function incidents(){const out=[];if(!plan||!isToday())return out;const now=ptNow().min,day=$("day").value,peak=isPeak(day);
+/* 22 Dec: Nash reads stopped at 9:15 AM (the reading tab went to sleep) and the bot kept posting from that old data for 50 minutes
+   (80 "dispensing too long" for drivers long gone). Now nothing is reported from Nash data older than 6 minutes. */
+const NASH_STALE=6;function nashAge(){if(!nashMeta||nashMeta.at==null||!isToday())return null;const d=ptNow().min-nashMeta.at;return d<0&&d>-15?0:(d+1440)%1440}
+function incidents(){const out=[];if(!plan||!isToday())return out;{const ag=nashAge();if(ag==null||ag>NASH_STALE)return out}const now=ptNow().min,day=$("day").value,peak=isPeak(day);
   const dspOk=t=>now>=570||t<=540; /* no DSP messages before 9:30 AM unless the DSP has 8 or 9 AM routes */
   const onlyA=!!(REPOFF&&REPOFF.onlyAssigned),fullOf={};if(onlyA)allDsps().forEach(([d])=>fullOf[sn(d)]=d);
   const add=o=>{if(!repOn(repType(o.key)))return;if(onlyA&&o.dsp&&fullOf[o.dsp]&&!(cover[fullOf[o.dsp]]||[]).length)return;o.key=repKey(o.key);if(o.chat!=="internal"&&!dspOk(o.t))return;if(o.chat!=="internal"&&o.t&&now<o.t-15)return;out.push(o)}; /* team rule (17 Dec): no DSP contact more than 30 min before dispense, ideally 15 min before (8:45 AM for 9 AM routes) */
@@ -2033,7 +2036,7 @@ $("dlg-b").addEventListener("click",async e=>{{const m=e.target.closest("[data-r
   const u=e.target.closest("[data-rundo]");if(u){const x=REPCUR[+u.dataset.rundo];if(x){await repMark(x,false);repOpen()}return}});
 /* 21 Dec: the WhatsApp bot stopped on 18 Dec night and nobody could tell. The bot checks in every 2 minutes; when reports are
    waiting and it has not checked in for 10 minutes (7 AM to 11 PM PT), everyone sees it, so reports are posted by hand meanwhile. */
-function drawBotWarn(){const el=$("botwarn");if(!el)return;let msg="";try{if(isToday()&&plan&&db){const now=ptNow().min;
+function drawBotWarn(){const el=$("botwarn");if(!el)return;let msg="";try{if(isToday()&&plan&&db){const now=ptNow().min;const ag=nashAge();if(now>=420&&now<1380&&ag!=null&&ag>NASH_STALE){msg="Nash has not been read for "+ag+" min, so no reports are made from old data. On the computer that reads Nash, open or reload this board (F5) with Nash signed in.";el.textContent=msg;el.hidden=false;return}
     if(now>=420&&now<1380){const wait=window.__fxBot.items().filter(x=>x.chat&&x.due<=now);const age=BOTBEAT&&BOTBEAT.at?Math.round((Date.now()-Date.parse(BOTBEAT.at))/60000):null;
       if(wait.length&&(age==null||age>=10))msg="WhatsApp bot is not running"+(age!=null?" (last seen "+age+" min ago)":" today")+": "+wait.length+" report"+(wait.length>1?"s are":" is")+" waiting. Post them from Report now, and start the bot again on its PC (Start WhatsApp Bot.bat)."}}}catch(e){}
   el.textContent=msg;el.hidden=!msg}
@@ -2118,7 +2121,7 @@ $("pick-done").onclick=()=>{pickOpen=false;drawPick()};
 $("w-now").onclick=()=>openNow();
 
 /* ---------- Report a problem: saved on the board for Claude to read, plus a ready "fix this" command ---------- */
-const BOARD_BUILD="1222.0300",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
+const BOARD_BUILD="1222.1100",BOARD_SLUG="b084df38-afcb-4ade-a2e3-5b47d1a2dc5c";
 var ACTS=[],ERRS=[],lastVan=null,errTipAt=0;
 function logAct(t){LASTN=String(t);try{ACTS.push(hm(ptNow().min)+" "+String(t).slice(0,140));if(ACTS.length>15)ACTS.shift()}catch(e){}}
 function logErr(t){ERRS.push(hm(ptNow().min)+" "+String(t).slice(0,300));if(ERRS.length>10)ERRS.shift();const now=Date.now();if(now-errTipAt>300000){errTipAt=now;const e=$("errtip");if(e)e.hidden=false}}
